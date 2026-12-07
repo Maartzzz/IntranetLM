@@ -1,59 +1,24 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { HttpClient } from '@angular/common/http';
+import { AuthService } from '../../core/auth/auth.service';
+import {
+  DriverOption,
+  DriverVehicleAssignment,
+  DriverVehicleAssignmentRequest,
+  FleetVehicle,
+  VehicleCoupling,
+  VehicleCouplingRequest,
+  VehicleRequest,
+  VehiclesService,
+  VehicleType
+} from '../../core/services/vehicles.service';
 
-interface Vehicle {
-  id: number;
-  plate: string;
-  type: 'FURGON' | 'PICKUP' | 'TRACTO' | 'CARRETA';
-  brand: string | null;
-  model: string | null;
-  capacityDescription: string | null;
-  active: boolean;
-  observations: string | null;
-  currentTrailerId?: number | null;
-  currentTrailerPlate: string | null;
-  currentTractorId?: number | null;
-  currentTractorPlate: string | null;
-}
-
-interface Coupling {
-  id: number;
-  tractorId: number;
-  tractorPlate: string;
-  trailerId: number;
-  trailerPlate: string;
-  startAt: string;
-  endAt: string | null;
-  reason: string;
-  observations: string | null;
-}
-
-interface DriverOption {
-  id: number;
-  username: string;
-  fullName: string;
-  licenseNumber: string;
-}
-
-interface DriverVehicleAssignment {
-  id: number;
-  driverId: number;
-  driverUsername: string;
-  driverName: string;
-  licenseNumber: string;
-  vehicleId: number;
-  vehiclePlate: string;
-  vehicleType: string;
-  startAt: string;
-  endAt: string | null;
-  reason: string;
-  observations: string | null;
-  warnings: string[];
-}
-
-type VehicleTypeFilter = 'TODOS' | Vehicle['type'];
+interface VehicleForm extends VehicleRequest {}
+interface CouplingForm extends Omit<VehicleCouplingRequest, 'tractorId' | 'trailerId'> { tractorId: number | null; trailerId: number | null; }
+interface AssignmentForm extends Omit<DriverVehicleAssignmentRequest, 'driverId' | 'vehicleId'> { driverId: number | null; vehicleId: number | null; }
+type VehicleTypeFilter = 'TODOS' | VehicleType;
+type RelationFilter = 'TODOS' | 'VINCULADO' | 'SIN_VINCULO';
 
 @Component({
   selector: 'app-vehicles',
@@ -63,10 +28,11 @@ type VehicleTypeFilter = 'TODOS' | Vehicle['type'];
   styleUrl: './vehicles.component.scss'
 })
 export class VehiclesComponent implements OnInit {
-  private http = inject(HttpClient);
+  private readonly vehiclesApi = inject(VehiclesService);
+  private readonly auth = inject(AuthService);
 
-  vehicles: Vehicle[] = [];
-  history: Coupling[] = [];
+  vehicles: FleetVehicle[] = [];
+  history: VehicleCoupling[] = [];
   drivers: DriverOption[] = [];
   assignments: DriverVehicleAssignment[] = [];
   loading = false;
@@ -78,58 +44,60 @@ export class VehiclesComponent implements OnInit {
   showAssignment = false;
   showDetail = false;
   editingId: number | null = null;
-  selectedVehicle: Vehicle | null = null;
+  selectedVehicle: FleetVehicle | null = null;
   searchText = '';
   filterType: VehicleTypeFilter = 'TODOS';
   filterStatus: 'TODOS' | 'ACTIVOS' | 'INACTIVOS' = 'ACTIVOS';
-  filterRelation: 'TODOS' | 'VINCULADO' | 'SIN_VINCULO' = 'TODOS';
-  filterDriverRelation: 'TODOS' | 'VINCULADO' | 'SIN_VINCULO' = 'TODOS';
+  filterRelation: RelationFilter = 'TODOS';
+  filterDriverRelation: RelationFilter = 'TODOS';
   filterDriverId: number | null = null;
-  form: any = this.empty();
-  coupling: any = this.emptyCoupling();
-  assignment: any = this.emptyAssignment();
+  form: VehicleForm = this.empty();
+  coupling: CouplingForm = this.emptyCoupling();
+  assignment: AssignmentForm = this.emptyAssignment();
+
+  get canEdit(): boolean { return this.auth.hasPermission('FLEET.EDIT'); }
+  get canCreate(): boolean { return this.auth.hasPermission('FLEET.CREATE'); }
 
   ngOnInit(): void { this.load(); }
 
-  empty(): any {
+  private empty(): VehicleForm {
     return { plate: '', type: 'FURGON', brand: '', model: '', capacityDescription: '', active: true, observations: '' };
   }
 
-  emptyCoupling(): any {
-    return { tractorId: null, trailerId: null, startAt: this.localDateTime(), reason: 'REASIGNACION', observations: '' };
+  private emptyCoupling(): CouplingForm {
+    return { tractorId: null, trailerId: null, startAt: this.localDateTime(), reason: 'REASIGNACION', observations: null };
   }
 
-  emptyAssignment(): any {
-    return { driverId: null, vehicleId: null, startAt: this.localDateTime(), reason: 'ASIGNACION', observations: '' };
+  private emptyAssignment(): AssignmentForm {
+    return { driverId: null, vehicleId: null, startAt: this.localDateTime(), reason: 'ASIGNACION', observations: null, habitual: false };
   }
 
   private localDateTime(): string {
     const now = new Date();
-    const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
-    return local.toISOString().slice(0, 16);
+    return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   }
 
   load(): void {
     this.loading = true;
-    this.http.get<Vehicle[]>('/api/vehicles').subscribe({
-      next: value => { this.vehicles = value; this.loading = false; this.refreshSelectedVehicle(); },
-      error: e => { this.error = e?.error?.message || 'No se pudo cargar el catálogo'; this.loading = false; }
+    this.vehiclesApi.listAll().subscribe({
+      next: rows => { this.vehicles = rows; this.loading = false; this.refreshSelectedVehicle(); },
+      error: error => { this.success = ''; this.error = error?.error?.message || 'No se pudo cargar el catálogo'; this.loading = false; }
     });
-    this.http.get<Coupling[]>('/api/vehicles/couplings').subscribe({
-      next: value => this.history = value,
+    this.vehiclesApi.getCouplingHistory().subscribe({
+      next: rows => this.history = rows,
       error: () => this.history = []
     });
-    this.http.get<DriverOption[]>('/api/vehicle-driver-assignments/drivers').subscribe({
-      next: value => this.drivers = value,
-      error: e => this.error = e?.error?.message || 'No se pudo cargar la lista de choferes'
+    this.vehiclesApi.getDrivers().subscribe({
+      next: rows => this.drivers = rows,
+      error: error => { this.success = ''; this.error = error?.error?.message || 'No se pudo cargar la lista de choferes'; }
     });
-    this.http.get<DriverVehicleAssignment[]>('/api/vehicle-driver-assignments').subscribe({
-      next: value => this.assignments = value,
-      error: e => this.error = e?.error?.message || 'No se pudieron cargar las asignaciones'
+    this.vehiclesApi.getAssignments().subscribe({
+      next: rows => this.assignments = rows,
+      error: error => { this.success = ''; this.error = error?.error?.message || 'No se pudieron cargar las asignaciones'; }
     });
   }
 
-  get filteredVehicles(): Vehicle[] {
+  get filteredVehicles(): FleetVehicle[] {
     const term = this.searchText.trim().toLocaleLowerCase();
     return this.vehicles.filter(vehicle => {
       if (this.filterType !== 'TODOS' && vehicle.type !== this.filterType) return false;
@@ -137,17 +105,16 @@ export class VehiclesComponent implements OnInit {
       if (this.filterStatus === 'INACTIVOS' && vehicle.active) return false;
       if (term && ![vehicle.plate, vehicle.brand, vehicle.model, vehicle.capacityDescription]
         .some(value => (value || '').toLocaleLowerCase().includes(term))) return false;
-
       if (this.filterType === 'TRACTO' || this.filterType === 'CARRETA') {
         const coupled = vehicle.type === 'TRACTO' ? !!vehicle.currentTrailerPlate : !!vehicle.currentTractorPlate;
         if (this.filterRelation === 'VINCULADO' && !coupled) return false;
         if (this.filterRelation === 'SIN_VINCULO' && coupled) return false;
       }
       if (vehicle.type !== 'CARRETA') {
-        const assigned = this.activeAssignments.some(a => a.vehicleId === vehicle.id);
+        const assigned = this.activeAssignments.some(item => item.vehicleId === vehicle.id);
         if (this.filterDriverRelation === 'VINCULADO' && !assigned) return false;
         if (this.filterDriverRelation === 'SIN_VINCULO' && assigned) return false;
-        if (this.filterDriverId !== null && !this.activeAssignments.some(a => a.vehicleId === vehicle.id && a.driverId === this.filterDriverId)) return false;
+        if (this.filterDriverId !== null && !this.activeAssignments.some(item => item.vehicleId === vehicle.id && item.driverId === this.filterDriverId)) return false;
       }
       return true;
     });
@@ -159,53 +126,63 @@ export class VehiclesComponent implements OnInit {
     this.filterDriverId = null;
   }
 
-  get tractors(): Vehicle[] { return this.vehicles.filter(v => v.type === 'TRACTO' && v.active); }
-  get trailers(): Vehicle[] { return this.vehicles.filter(v => v.type === 'CARRETA' && v.active); }
-  get assignableVehicles(): Vehicle[] { return this.vehicles.filter(v => v.active && v.type !== 'CARRETA'); }
-  get activeAssignments(): DriverVehicleAssignment[] { return this.assignments.filter(a => !a.endAt); }
-  get editingVehicle(): Vehicle | undefined { return this.vehicles.find(v => v.id === this.editingId); }
+  get tractors(): FleetVehicle[] { return this.vehicles.filter(vehicle => vehicle.type === 'TRACTO' && vehicle.active); }
+  get trailers(): FleetVehicle[] { return this.vehicles.filter(vehicle => vehicle.type === 'CARRETA' && vehicle.active); }
+  get assignableVehicles(): FleetVehicle[] { return this.vehicles.filter(vehicle => vehicle.active && vehicle.type !== 'CARRETA'); }
+  get activeAssignments(): DriverVehicleAssignment[] {
+    const now = Date.now();
+    return this.assignments.filter(item => !item.endAt && new Date(item.startAt).getTime() <= now);
+  }
+  get editingVehicle(): FleetVehicle | undefined { return this.vehicles.find(vehicle => vehicle.id === this.editingId); }
 
   vehicleAssignments(vehicleId: number): DriverVehicleAssignment[] {
-    return this.activeAssignments.filter(a => a.vehicleId === vehicleId);
+    return this.activeAssignments.filter(item => item.vehicleId === vehicleId)
+      .sort((a, b) => Number(b.habitual) - Number(a.habitual));
   }
 
   driversForVehicle(vehicleId: number): string {
-    const names = this.vehicleAssignments(vehicleId).map(a => a.driverName);
-    return names.length ? names.join(', ') : 'Sin chofer asignado';
-  }
-
-  relationSummary(vehicle: Vehicle): string {
-    if (vehicle.type === 'TRACTO') return vehicle.currentTrailerPlate ? `Carreta ${vehicle.currentTrailerPlate}` : 'Sin acoplamiento vigente';
-    if (vehicle.type === 'CARRETA') return vehicle.currentTractorPlate ? `Tracto ${vehicle.currentTractorPlate}` : 'Sin acoplamiento vigente';
-    const names = this.driversForVehicle(vehicle.id);
-    return names;
+    const rows = this.vehicleAssignments(vehicleId);
+    if (!rows.length) return 'Sin chofer asignado';
+    const habitual = rows.find(row => row.habitual);
+    const names = rows.map(row => row.driverName);
+    return habitual ? `${habitual.driverName} (habitual)${names.length > 1 ? ` · +${names.length - 1}` : ''}` : names.join(', ');
   }
 
   newVehicle(): void {
+    if (!this.canCreate) return;
     this.editingId = null;
     this.form = this.empty();
     this.showForm = true;
     this.error = '';
+    this.success = '';
   }
 
-  edit(vehicle: Vehicle): void {
+  edit(vehicle: FleetVehicle): void {
+    if (!this.canEdit) return;
     this.editingId = vehicle.id;
     this.form = this.formFromVehicle(vehicle);
     this.showForm = true;
     this.error = '';
+    this.success = '';
   }
 
-  private formFromVehicle(vehicle: Vehicle): any {
+  private formFromVehicle(vehicle: FleetVehicle): VehicleForm {
     return {
-      plate: vehicle.plate, type: vehicle.type, brand: vehicle.brand || '', model: vehicle.model || '',
-      capacityDescription: vehicle.capacityDescription || '', active: vehicle.active, observations: vehicle.observations || ''
+      plate: vehicle.plate,
+      type: vehicle.type,
+      brand: vehicle.brand || '',
+      model: vehicle.model || '',
+      capacityDescription: vehicle.capacityDescription || '',
+      active: vehicle.active,
+      observations: vehicle.observations || ''
     };
   }
 
   save(closeAfterSave = false): void {
+    if (this.editingId ? !this.canEdit : !this.canCreate) return;
     const request = this.editingId
-      ? this.http.put<Vehicle>(`/api/vehicles/${this.editingId}`, this.form)
-      : this.http.post<Vehicle>('/api/vehicles', this.form);
+      ? this.vehiclesApi.updateVehicle(this.editingId, this.form)
+      : this.vehiclesApi.createVehicle(this.form);
     request.subscribe({
       next: saved => {
         this.editingId = saved.id;
@@ -219,20 +196,21 @@ export class VehiclesComponent implements OnInit {
         this.load();
         if (closeAfterSave) this.showForm = false;
       },
-      error: e => this.error = e?.error?.message || 'No se pudo guardar'
+      error: error => { this.success = ''; this.error = error?.error?.message || 'No se pudo guardar'; }
     });
   }
 
-  openDetail(vehicle: Vehicle): void {
+  openDetail(vehicle: FleetVehicle): void {
     this.selectedVehicle = vehicle;
     this.showDetail = true;
   }
 
   private refreshSelectedVehicle(): void {
-    if (this.selectedVehicle) this.selectedVehicle = this.vehicles.find(v => v.id === this.selectedVehicle?.id) || this.selectedVehicle;
+    if (this.selectedVehicle) this.selectedVehicle = this.vehicles.find(vehicle => vehicle.id === this.selectedVehicle?.id) || this.selectedVehicle;
   }
 
-  openCoupling(vehicle?: Vehicle): void {
+  openCoupling(vehicle?: FleetVehicle): void {
+    if (!this.canEdit) return;
     this.coupling = this.emptyCoupling();
     if (vehicle?.type === 'TRACTO') this.coupling.tractorId = vehicle.id;
     if (vehicle?.type === 'CARRETA') this.coupling.trailerId = vehicle.id;
@@ -240,26 +218,38 @@ export class VehiclesComponent implements OnInit {
   }
 
   saveCoupling(): void {
-    this.http.post('/api/vehicles/couplings', this.coupling).subscribe({
+    if (!this.canEdit) return;
+    this.vehiclesApi.createCoupling({ ...this.coupling, tractorId: this.coupling.tractorId || 0, trailerId: this.coupling.trailerId || 0 }).subscribe({
       next: () => {
         this.showCoupling = false;
         this.success = 'Acoplamiento registrado';
         this.error = '';
         this.load();
       },
-      error: e => this.error = e?.error?.message || 'No se pudo registrar el acoplamiento'
+      error: error => { this.success = ''; this.error = error?.error?.message || 'No se pudo registrar el acoplamiento'; }
     });
   }
 
-  openAssignment(vehicle?: Vehicle): void {
+  onAssignmentVehicleChange(vehicleId: number | null): void {
+    this.assignment.habitual = vehicleId
+      ? !this.vehicleAssignments(vehicleId).some(item => item.habitual)
+      : false;
+  }
+
+  openAssignment(vehicle?: FleetVehicle): void {
+    if (!this.canEdit) return;
     this.assignment = this.emptyAssignment();
-    if (vehicle) this.assignment.vehicleId = vehicle.id;
+    if (vehicle) {
+      this.assignment.vehicleId = vehicle.id;
+      this.assignment.habitual = !this.vehicleAssignments(vehicle.id).some(item => item.habitual);
+    }
     this.warnings = [];
     this.showAssignment = true;
   }
 
   saveAssignment(): void {
-    this.http.post<DriverVehicleAssignment>('/api/vehicle-driver-assignments', this.assignment).subscribe({
+    if (!this.canEdit || !this.assignment.driverId || !this.assignment.vehicleId) return;
+    this.vehiclesApi.createAssignment({ ...this.assignment, driverId: this.assignment.driverId!, vehicleId: this.assignment.vehicleId! }).subscribe({
       next: result => {
         this.warnings = result.warnings || [];
         this.showAssignment = false;
@@ -267,14 +257,23 @@ export class VehiclesComponent implements OnInit {
         this.error = '';
         this.load();
       },
-      error: e => this.error = e?.error?.message || 'No se pudo registrar la asignación'
+      error: error => { this.success = ''; this.error = error?.error?.message || 'No se pudo registrar la asignación'; }
+    });
+  }
+
+  markHabitual(item: DriverVehicleAssignment): void {
+    if (!this.canEdit || item.habitual) return;
+    this.vehiclesApi.markHabitual(item.id).subscribe({
+      next: () => { this.success = 'Chofer habitual actualizado'; this.error = ''; this.load(); },
+      error: error => { this.success = ''; this.error = error?.error?.message || 'No se pudo actualizar el chofer habitual'; }
     });
   }
 
   closeAssignment(item: DriverVehicleAssignment): void {
-    this.http.patch<DriverVehicleAssignment>(`/api/vehicle-driver-assignments/${item.id}/close`, {}).subscribe({
+    if (!this.canEdit) return;
+    this.vehiclesApi.closeAssignment(item.id).subscribe({
       next: () => { this.success = 'Asignación finalizada'; this.error = ''; this.load(); },
-      error: e => this.error = e?.error?.message || 'No se pudo finalizar la asignación'
+      error: error => { this.success = ''; this.error = error?.error?.message || 'No se pudo finalizar la asignación'; }
     });
   }
 }

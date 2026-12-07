@@ -102,9 +102,9 @@ public class InternalServiceOrderController {
     @PatchMapping("/{id}/vehicle")
     @PreAuthorize("hasAuthority('FLEET.EDIT')")
     public InternalServiceOrderResponse asignarVehiculo(@PathVariable Long id, @RequestBody VehicleAssignmentRequest request) {
-        return service.asignarVehiculo(id, request.vehicleId());
+        return service.asignarVehiculo(id, request.vehicleId(), request.driverId());
     }
-    public record VehicleAssignmentRequest(Long vehicleId) {}
+    public record VehicleAssignmentRequest(Long vehicleId, Long driverId) {}
 
     @PatchMapping("/{id}/status")
     @PreAuthorize("hasAuthority('INTERNAL_ORDERS.EDIT')")

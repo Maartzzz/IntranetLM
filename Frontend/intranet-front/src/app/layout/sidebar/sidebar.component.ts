@@ -47,28 +47,32 @@ export class SidebarComponent {
 
   canAccessOperations(): boolean { return this.hasPermission('OPERATIONS.VIEW'); }
 
-  aprendizajeExpanded = false;
+  private expandedSection: 'configuracion' | 'aprendizaje' | 'operaciones' | 'reportes' | null = null;
 
-  toggleAprendizaje(): void {
-      this.aprendizajeExpanded = !this.aprendizajeExpanded;
+  get aprendizajeExpanded(): boolean { return this.expandedSection === 'aprendizaje'; }
+  get operacionesExpanded(): boolean { return this.expandedSection === 'operaciones'; }
+  get reportesExpanded(): boolean { return this.expandedSection === 'reportes'; }
+  get configuracionExpanded(): boolean { return this.expandedSection === 'configuracion'; }
+
+  private toggleSection(section: 'configuracion' | 'aprendizaje' | 'operaciones' | 'reportes'): void {
+    this.expandedSection = this.expandedSection === section ? null : section;
   }
 
-  operacionesExpanded = false;
+  toggleAprendizaje(): void { this.toggleSection('aprendizaje'); }
+  toggleOperaciones(): void { this.toggleSection('operaciones'); }
+  toggleReportes(): void { this.toggleSection('reportes'); }
+  toggleConfiguracion(): void { this.toggleSection('configuracion'); }
 
-  toggleOperaciones(): void {
-    this.operacionesExpanded = !this.operacionesExpanded;
-  }
-
-  reportesExpanded = false;
-
-  toggleReportes(): void {
-    this.reportesExpanded = !this.reportesExpanded;
-  }
-
-  configuracionExpanded = false;
-
-  toggleConfiguracion(): void {
-    this.configuracionExpanded = !this.configuracionExpanded;
+  /** Resalta el encabezado de la lista cuando alguna de sus rutas está activa. */
+  isSectionActive(section: 'configuracion' | 'aprendizaje' | 'operaciones' | 'reportes'): boolean {
+    const path = this.router.url.split(/[?#]/, 1)[0].replace(/\/$/, '') || '/';
+    const routes: Record<typeof section, string[]> = {
+      configuracion: ['/vehicles', '/roles', '/users', '/clients', '/locations', '/warehouses', '/cargo-types', '/rates', '/drivers', '/requirement-catalog'],
+      aprendizaje: ['/dashboard', '/courses', '/learning', '/questions', '/certificates', '/my-evaluations'],
+      operaciones: ['/operations', '/status-catalog', '/scheduling'],
+      reportes: ['/reports/audit']
+    };
+    return routes[section].some(route => path === route || path.startsWith(route + '/'));
   }
 
 }

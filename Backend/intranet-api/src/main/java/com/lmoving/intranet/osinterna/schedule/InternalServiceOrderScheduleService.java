@@ -22,6 +22,8 @@ import com.lmoving.intranet.osinterna.InternalServiceOrderLcl;
 import com.lmoving.intranet.osinterna.InternalServiceOrderLclRepository;
 import com.lmoving.intranet.osinterna.InternalServiceOrderRepository;
 import com.lmoving.intranet.status.StatusRepository;
+import com.lmoving.intranet.vehicle.VehicleRepository;
+import com.lmoving.intranet.driver.DriverRepository;
 import com.lmoving.intranet.osinterna.schedule.dto.ScheduleFclDetailResponse;
 import com.lmoving.intranet.osinterna.schedule.dto.ScheduleLclDetailResponse;
 import com.lmoving.intranet.osinterna.schedule.dto.ScheduleOrderResponse;
@@ -36,6 +38,8 @@ public class InternalServiceOrderScheduleService {
     private final InternalServiceOrderScheduleExclusionRepository exclusionRepository;
     private final InternalServiceOrderScheduleHistoryService historyService;
     private final StatusRepository statusRepository;
+    @Autowired private VehicleRepository vehicleRepository;
+    @Autowired private DriverRepository driverRepository;
 
     public InternalServiceOrderScheduleService(
             InternalServiceOrderRepository orderRepository,
@@ -190,11 +194,32 @@ public class InternalServiceOrderScheduleService {
                     order.getScheduledDate(), status == null ? null : status.getId(),
                     status == null ? null : status.getName(), order.getBillingStatus(), order.getObservations(),
                     fclResponse, lclResponse,
-                    order.getVehicle()==null?null:order.getVehicle().getId(), order.getAssignedVehiclePlateSnapshot(),
+                    order.getVehicle()!=null?order.getVehicle().getId():resolveVehicleId(order.getAssignedVehiclePlateSnapshot()), order.getAssignedVehiclePlateSnapshot(),
                     order.getAssignedVehicleTypeSnapshot(), order.getAssignedTrailerPlateSnapshot(),
+                    order.getAssignedDriver()!=null?order.getAssignedDriver().getId():resolveDriverId(order.getAssignedDriverUsernameSnapshot()), order.getAssignedDriverUsernameSnapshot(),
+                    order.getAssignedDriverNameSnapshot(),
                     order.getClientSubclient()==null?null:order.getClientSubclient().getId(),
-                    order.getClientSubclient()==null?null:order.getClientSubclient().getSubclient().getBusinessName());
+                    order.getClientSubclient()==null?null:order.getClientSubclient().getSubclient().getBusinessName(),
+                    order.getAppliedRatePrice(), order.getAppliedRateCurrency(), order.getAppliedRateBillingUnit());
         }).toList();
+    }
+
+
+    /**
+     * Resuelve los identificadores actuales a partir de las fotografías históricas
+     * cuando la relación JPA quedó nula. Esto permite que el tablero seleccione
+     * la unidad/chofer existentes sin perder el dato histórico.
+     */
+    private Long resolveVehicleId(String plate) {
+        if (plate == null || plate.isBlank()) return null;
+        return vehicleRepository.findByPlateIgnoreCase(plate.trim())
+                .map(v -> v.getId()).orElse(null);
+    }
+
+    private Long resolveDriverId(String username) {
+        if (username == null || username.isBlank()) return null;
+        return driverRepository.findByUserUsername(username.trim())
+                .map(d -> d.getId()).orElse(null);
     }
 
     private InternalServiceOrder buscar(Long id) {

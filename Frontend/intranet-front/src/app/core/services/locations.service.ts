@@ -1,12 +1,20 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { ClientLocation, ClientSubclient, ClientSubclientLocation, ClientSubclientLocationRequest, Location, LocationRequest, LocationSaveResponse } from '../models/locations.models';
+import { ClientLocation, ClientSubclient, ClientSubclientLocation, ClientSubclientLocationRequest, Location, LocationRequest, LocationSaveResponse, OperationalZone, OperationalZoneRequest, LocationZoneAssignment, LocationZoneAssignmentRequest } from '../models/locations.models';
 
 @Injectable({ providedIn: 'root' })
 export class LocationsService {
   private readonly http = inject(HttpClient);
   private readonly locationsUrl = '/api/locations';
+  listZones(): Observable<OperationalZone[]> { return this.http.get<OperationalZone[]>('/api/operational-zones'); }
+  listAllZones(): Observable<OperationalZone[]> { return this.http.get<OperationalZone[]>('/api/operational-zones/admin'); }
+  createZone(request: OperationalZoneRequest): Observable<OperationalZone> { return this.http.post<OperationalZone>('/api/operational-zones', request); }
+  updateZone(id: number, request: OperationalZoneRequest): Observable<OperationalZone> { return this.http.put<OperationalZone>(`/api/operational-zones/${id}`, request); }
+  changeZoneStatus(id: number, active: boolean): Observable<OperationalZone> { return this.http.patch<OperationalZone>(`/api/operational-zones/${id}/status`, { active }); }
+  currentZone(locationId: number): Observable<LocationZoneAssignment | null> { return this.http.get<LocationZoneAssignment | null>(`/api/locations/${locationId}/zone`); }
+  zoneHistory(locationId: number): Observable<LocationZoneAssignment[]> { return this.http.get<LocationZoneAssignment[]>(`/api/locations/${locationId}/zone/history`); }
+  assignZone(locationId: number, request: LocationZoneAssignmentRequest): Observable<LocationZoneAssignment> { return this.http.post<LocationZoneAssignment>(`/api/locations/${locationId}/zone`, request); }
   listActive(): Observable<Location[]> { return this.http.get<Location[]>(this.locationsUrl); }
   listClientLocations(clientId: number): Observable<ClientLocation[]> { return this.http.get<ClientLocation[]>(`/api/clients/${clientId}/locations`); }
   listAll(): Observable<Location[]> { return this.http.get<Location[]>(`${this.locationsUrl}/admin`); }

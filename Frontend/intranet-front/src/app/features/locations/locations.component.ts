@@ -6,7 +6,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { ClientService } from '../../core/services/clients.service';
 import { LocationsService } from '../../core/services/locations.service';
 import { Client } from '../../core/models/clients.models';
-import { ClientSubclient, ClientSubclientLocation, Location, LocationRequest, LocationType, LocationUsageType } from '../../core/models/locations.models';
+import { ClientSubclient, ClientSubclientLocation, Location, LocationRequest, LocationType, LocationUsageType, OperationalZone, LocationZoneAssignment } from '../../core/models/locations.models';
 
 @Component({
   selector: 'app-locations',
@@ -23,6 +23,15 @@ export class LocationsComponent implements OnInit {
   clients: Client[] = [];
   relations: ClientSubclient[] = [];
   locations: Location[] = [];
+  zones: OperationalZone[] = [];
+  zoneByLocation: Record<number, LocationZoneAssignment | null> = {};
+  zoneSelections: Record<number, number | null> = {};
+  zoneHistoryByLocation: Record<number, LocationZoneAssignment[]> = {};
+  historyVisible: Record<number, boolean> = {};
+  zoneStartAtByLocation: Record<number, string> = {};
+  zoneReasonByLocation: Record<number, string> = {};
+  newZone = { code: '', name: '', description: '' };
+  showZoneForm = false;
   relationLocations: ClientSubclientLocation[] = [];
   selectedClientId: number | null = null;
   selectedRelationId: number | null = null;
@@ -63,10 +72,68 @@ export class LocationsComponent implements OnInit {
     this.loading = true;
     forkJoin({
       clients: this.canManage ? this.clientsApi.getAllClients() : this.clientsApi.getActiveClients(),
-      locations: this.canManage ? this.api.listAll() : this.api.listActive()
+      locations: this.canManage ? this.api.listAll() : this.api.listActive(),
+      zones: this.api.listZones()
     }).subscribe({
-      next: result => { this.clients = result.clients.filter(c => c.active); this.locations = result.locations; this.loading = false; },
+      next: result => { this.clients = result.clients.filter(c => c.active); this.locations = result.locations; this.zones = result.zones; this.loadCurrentZones(); this.loading = false; },
       error: () => { this.error = 'No se pudieron cargar clientes y ubicaciones.'; this.loading = false; }
+    });
+  }
+
+  private loadCurrentZones(): void {
+    if (!this.locations.length) return;
+    forkJoin(this.locations.map(location => this.api.currentZone(location.id))).subscribe({
+      next: rows => {
+        this.zoneByLocation = {};
+        rows.forEach((assignment, index) => {
+          const locationId = this.locations[index].id;
+          this.zoneByLocation[locationId] = assignment;
+          this.zoneSelections[locationId] = assignment?.zoneId ?? null;
+          this.zoneStartAtByLocation[locationId] ??= this.localDateTimeNow();
+          this.zoneReasonByLocation[locationId] ??= '';
+        });
+      },
+      error: () => this.error = 'No se pudieron consultar las zonas asignadas.'
+    });
+  }
+
+  createZone(): void {
+    if (!this.canCreate || !this.newZone.code.trim() || !this.newZone.name.trim()) return;
+    this.saving = true; this.error = '';
+    this.api.createZone({ code: this.newZone.code, name: this.newZone.name, description: this.nullable(this.newZone.description) }).subscribe({
+      next: zone => { this.zones = [...this.zones, zone].sort((a,b) => a.name.localeCompare(b.name)); this.newZone = { code: '', name: '', description: '' }; this.showZoneForm = false; this.success = 'Zona creada correctamente.'; this.saving = false; },
+      error: err => { this.error = err?.error?.message || 'No se pudo crear la zona.'; this.saving = false; }
+    });
+  }
+
+  toggleZoneStatus(zone: OperationalZone): void {
+    if (!this.canChangeStatus) return;
+    this.api.changeZoneStatus(zone.id, !zone.active).subscribe({
+      next: updated => this.zones = this.zones.map(item => item.id === updated.id ? updated : item),
+      error: err => this.error = err?.error?.message || 'No se pudo cambiar el estado de la zona.'
+    });
+  }
+
+  toggleZoneHistory(location: Location): void {
+    const visible = !this.historyVisible[location.id];
+    this.historyVisible[location.id] = visible;
+    if (!visible || this.zoneHistoryByLocation[location.id]) return;
+    this.api.zoneHistory(location.id).subscribe({
+      next: rows => this.zoneHistoryByLocation[location.id] = rows,
+      error: () => this.error = 'No se pudo consultar el historial de zonas.'
+    });
+  }
+
+  assignZone(location: Location): void {
+    if (!this.canEdit) return;
+    const zoneId = this.zoneSelections[location.id];
+    if (!zoneId) return;
+    this.saving = true; this.error = ''; this.success = '';
+    const startAt = this.zoneStartAtByLocation[location.id] || this.localDateTimeNow();
+    const reason = this.zoneReasonByLocation[location.id] || '';
+    this.api.assignZone(location.id, { zoneId, startAt, reason: this.nullable(reason) }).subscribe({
+      next: assignment => { this.zoneByLocation[location.id] = assignment; this.success = `Zona ${assignment.zoneName} asignada a ${location.name}.`; this.saving = false; this.zoneReasonByLocation[location.id] = ''; this.zoneStartAtByLocation[location.id] = this.localDateTimeNow(); },
+      error: err => { this.error = err?.error?.message || 'No se pudo asignar la zona.'; this.saving = false; }
     });
   }
 
@@ -142,6 +209,7 @@ export class LocationsComponent implements OnInit {
     return this.locations.filter(location => location.active && !alreadyActive.has(location.id));
   }
 
+  private localDateTimeNow(): string { const now = new Date(); return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }
   private nullable(value: string): string | null { const v = value.trim(); return v || null; }
   private emptyLocation(): LocationRequest {
     return { name: '', locationType: 'OTRO', address: '', reference: null, district: null, province: null, department: null, latitude: null, longitude: null };

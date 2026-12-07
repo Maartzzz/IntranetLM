@@ -26,6 +26,9 @@ export interface InternalServiceOrder {
   assignedVehiclePlate: string | null;
   assignedVehicleType: string | null;
   assignedTrailerPlate: string | null;
+  assignedDriverId: number | null;
+  assignedDriverUsername: string | null;
+  assignedDriverName: string | null;
 }
 
 export interface ClientServiceOrderDistribution {
@@ -72,5 +75,15 @@ export interface InternalServiceOrderRequest {
   } | null;
   scheduleReason: string | null;
   vehicleId?: number | null;
+  driverId?: number | null;
   clientSubclientId?: number | null;
+  rateApplication?: {
+    destinationZoneId: number;
+    originZoneId: number | null;
+    operationType: string | null;
+    cargoTypeId: number | null;
+    weightKg: number | null;
+    volumeM3: number | null;
+    serviceDate: string;
+  };
 }

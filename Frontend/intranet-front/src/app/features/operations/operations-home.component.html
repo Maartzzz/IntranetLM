@@ -19,8 +19,8 @@
         id="operation-search"
         type="search"
         [(ngModel)]="searchTerm"
-        placeholder="Buscar por operación, cliente, referencia o ruta..." 
-      >
+        placeholder="Buscar por operación, cliente, referencia o ruta..."
+      />
     </label>
     <label class="filter-field" for="operation-board-filter">
       <span>Mostrar</span>
@@ -34,7 +34,12 @@
     </label>
     <div class="toolbar-summary">
       <span>{{ filteredOperations.length }} operaciones</span>
-      <button type="button" class="refresh-button" (click)="load()" [disabled]="loading || updatingOperationId !== null">
+      <button
+        type="button"
+        class="refresh-button"
+        (click)="load()"
+        [disabled]="loading || updatingOperationId !== null"
+      >
         ↻ Actualizar
       </button>
     </div>
@@ -49,7 +54,9 @@
   }
 
   @if (successMessage) {
-    <div class="message success-message" role="status">{{ successMessage }}</div>
+    <div class="message success-message" role="status">
+      {{ successMessage }}
+    </div>
   }
 
   @if (!loading && !errorMessage) {
@@ -63,7 +70,10 @@
           <section class="kanban-column">
             <header class="column-header">
               <div class="column-title">
-                <span class="status-dot" [style.backgroundColor]="status.color || '#64748b'"></span>
+                <span
+                  class="status-dot"
+                  [style.backgroundColor]="status.color || '#64748b'"
+                ></span>
                 <h2>{{ status.name }}</h2>
               </div>
               <span class="column-count">{{ countForStatus(status.id) }}</span>
@@ -78,7 +88,10 @@
               (cdkDropListDropped)="onDrop($event, status)"
               [class.drop-disabled]="updatingOperationId !== null"
             >
-              @for (operation of operationsForStatus(status.id); track trackOperation($index, operation)) {
+              @for (
+                operation of operationsForStatus(status.id);
+                track trackOperation($index, operation)
+              ) {
                 <article
                   class="operation-card"
                   cdkDrag
@@ -88,7 +101,9 @@
                   [class.card-updating]="updatingOperationId === operation.id"
                 >
                   <div class="card-topline">
-                    <span class="operation-number">{{ operation.operationNumber }}</span>
+                    <span class="operation-number">{{
+                      operation.operationNumber
+                    }}</span>
                     @if (operation.container) {
                       <span class="cargo-type-tag">Contenedor</span>
                     } @else {
@@ -106,14 +121,18 @@
                   </div>
 
                   <div class="route-box">
-                    <span>{{ operation.origin || 'Origen pendiente' }}</span>
+                    <span>{{ operation.origin || "Origen pendiente" }}</span>
                     <span class="route-arrow">→</span>
-                    <span>{{ operation.destination || 'Destino pendiente' }}</span>
+                    <span>{{
+                      operation.destination || "Destino pendiente"
+                    }}</span>
                   </div>
 
                   <div class="card-details">
                     <span>Fecha estimada</span>
-                    <strong>{{ operation.estimatedDate || 'Por definir' }}</strong>
+                    <strong>{{
+                      operation.estimatedDate || "Por definir"
+                    }}</strong>
                   </div>
 
                   @if (operation.reference || operation.customerOrderNumber) {
@@ -128,17 +147,29 @@
                   }
 
                   @if (summaryFor(operation.id); as summary) {
-                    <section class="operational-summary" aria-label="Seguimiento operativo">
+                    <section
+                      class="operational-summary"
+                      aria-label="Seguimiento operativo"
+                    >
                       <div class="summary-heading">
                         <strong>Seguimiento operativo</strong>
-                        <span [class.partial-state]="summary.pending !== null && summary.pending > 0 && (summary.distributed ?? 0) > 0"
-                              [class.complete-state]="summary.pending === 0">
+                        <span
+                          [class.partial-state]="
+                            summary.pending !== null &&
+                            summary.pending > 0 &&
+                            (summary.distributed ?? 0) > 0
+                          "
+                          [class.complete-state]="summary.pending === 0"
+                        >
                           {{ distributionLabel(operation.id) }}
                         </span>
                       </div>
                       <div class="summary-row">
                         <span>O/S del cliente</span>
-                        <strong>{{ summary.clientServiceOrder?.clientOrderNumber || 'Pendiente' }}</strong>
+                        <strong>{{
+                          summary.clientServiceOrder?.clientOrderNumber ||
+                            "Pendiente"
+                        }}</strong>
                       </div>
                       <div class="summary-row">
                         <span>O/S internas activas</span>
@@ -147,22 +178,64 @@
                       @if (summary.clientServiceOrder) {
                         <div class="summary-row">
                           <span>Programación pendiente</span>
-                          <strong>{{ pendingScheduleCount(operation.id) }}</strong>
+                          <strong>{{
+                            pendingScheduleCount(operation.id)
+                          }}</strong>
                         </div>
                       }
-                      @if (summary.requested !== null && summary.distributed !== null && summary.pending !== null) {
+                      @if (
+                        summary.requested !== null &&
+                        summary.distributed !== null &&
+                        summary.pending !== null
+                      ) {
                         <div class="distribution-block">
                           <div class="summary-row">
                             <span>Distribución</span>
-                            <strong>{{ formatQuantity(summary.distributed, summary.serviceType) }} / {{ formatQuantity(summary.requested, summary.serviceType) }}</strong>
+                            <strong
+                              >{{
+                                formatQuantity(
+                                  summary.distributed,
+                                  summary.serviceType
+                                )
+                              }}
+                              /
+                              {{
+                                formatQuantity(
+                                  summary.requested,
+                                  summary.serviceType
+                                )
+                              }}</strong
+                            >
                           </div>
-                          <div class="distribution-track" role="progressbar"
-                               [attr.aria-valuenow]="distributionPercent(operation.id)"
-                               aria-valuemin="0" aria-valuemax="100"
-                               [attr.aria-label]="'Distribución ' + distributionPercent(operation.id) + '%'">
-                            <span [style.width.%]="distributionPercent(operation.id)"></span>
+                          <div
+                            class="distribution-track"
+                            role="progressbar"
+                            [attr.aria-valuenow]="
+                              distributionPercent(operation.id)
+                            "
+                            aria-valuemin="0"
+                            aria-valuemax="100"
+                            [attr.aria-label]="
+                              'Distribución ' +
+                              distributionPercent(operation.id) +
+                              '%'
+                            "
+                          >
+                            <span
+                              [style.width.%]="
+                                distributionPercent(operation.id)
+                              "
+                            ></span>
                           </div>
-                          <div class="pending-quantity">Pendiente: {{ formatQuantity(summary.pending, summary.serviceType) }}</div>
+                          <div class="pending-quantity">
+                            Pendiente:
+                            {{
+                              formatQuantity(
+                                summary.pending,
+                                summary.serviceType
+                              )
+                            }}
+                          </div>
                         </div>
                       }
                     </section>
@@ -171,11 +244,19 @@
                   <footer class="card-footer">
                     <span>Ver detalle ↗</span>
                     @if (canEdit) {
-                      <button type="button" class="edit-button" (click)="openEdit(operation, $event)">Editar</button>
+                      <button
+                        type="button"
+                        class="edit-button"
+                        (click)="openEdit(operation, $event)"
+                      >
+                        Editar
+                      </button>
                     }
                   </footer>
 
-                  <div class="drag-hint" aria-hidden="true">⠿ Arrastrar para cambiar estado</div>
+                  <div class="drag-hint" aria-hidden="true">
+                    ⠿ Arrastrar para cambiar estado
+                  </div>
                   <div class="drag-placeholder" *cdkDragPlaceholder></div>
                 </article>
               } @empty {

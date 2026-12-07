@@ -18,6 +18,7 @@ import { CicLibraryComponent } from './features/cic/cic-library/cic-library.comp
 import { CicCategoryComponent } from './features/cic/cic-category/cic-category.component';
 import { permissionGuard } from './core/guards/permission.guard';
 import { CicAdminComponent } from './features/cic/cic-admin/cic-admin.component';
+import { CicInductionsComponent } from './features/cic/cic-inductions/cic-inductions.component';
 import { EvaluationsComponent } from './features/evaluations/evaluations.component';
 import { OperationsHomeComponent } from './features/operations/operations-home.component';
 import { OperationHistoryComponent } from './features/operations/operation-history/operation-history.component';
@@ -35,6 +36,7 @@ import { StatusCatalogComponent } from './features/status-catalog/status-catalog
 import { VehiclesComponent } from './features/vehicles/vehicles.component';
 import { RolesComponent } from './features/roles/roles.component';
 import { AuditReportComponent } from './features/reports/audit-report.component';
+import { RatesComponent } from './features/rates/rates.component';
 
 export const routes: Routes = [
     {
@@ -216,6 +218,12 @@ export const routes: Routes = [
             data: { permissions: ['CONFIGURATION.CARGO_TYPES.VIEW'] }
         },
         {
+            path: 'rates',
+            component: RatesComponent,
+            canActivate: [permissionGuard],
+            data: { permissions: ['RATES.VIEW'] }
+        },
+        {
             path: 'locations',
             component: LocationsComponent,
             canActivate: [permissionGuard],
@@ -234,10 +242,16 @@ export const routes: Routes = [
             data: { permissions: ['CIC.DOCUMENTS.VIEW'] }
         },
         {
+            path: 'cic/inducciones',
+            component: CicInductionsComponent,
+            canActivate: [permissionGuard],
+            data: { permissions: ['CIC.INDUCTIONS.VIEW'] }
+        },
+        {
             path: 'cic/admin',
             component: CicAdminComponent,
             canActivate: [permissionGuard],
-            data: { permissions: ['CIC.CATEGORIES.CREATE', 'CIC.CATEGORIES.EDIT', 'CIC.CATEGORIES.DELETE', 'CIC.DOCUMENTS.CREATE', 'CIC.DOCUMENTS.EDIT'] }
+            data: { permissions: ['CIC.CATEGORIES.CREATE', 'CIC.CATEGORIES.EDIT', 'CIC.CATEGORIES.DELETE', 'CIC.DOCUMENTS.CREATE', 'CIC.DOCUMENTS.EDIT', 'CIC.NEWS.CREATE', 'CIC.NEWS.EDIT', 'CIC.EVENTS.CREATE', 'CIC.EVENTS.EDIT', 'CIC.INDUCTIONS.VIEW', 'CIC.INDUCTIONS.CREATE', 'CIC.INDUCTIONS.EDIT'] }
         }]
     },
     {

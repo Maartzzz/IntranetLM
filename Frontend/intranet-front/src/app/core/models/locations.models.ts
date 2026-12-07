@@ -34,3 +34,14 @@ export interface ClientSubclientLocationRequest {
   locationId: number; usageType: LocationUsageType; contactName: string | null;
   contactPhone: string | null; operatingHours: string | null; instructions: string | null;
 }
+
+export interface OperationalZone {
+  id: number; code: string; name: string; description: string | null;
+  active: boolean; createdAt: string; updatedAt: string;
+}
+export interface OperationalZoneRequest { code: string; name: string; description: string | null; }
+export interface LocationZoneAssignment {
+  id: number; locationId: number; zoneId: number; zoneCode: string; zoneName: string;
+  startAt: string; endAt: string | null; reason: string | null; createdAt: string;
+}
+export interface LocationZoneAssignmentRequest { zoneId: number; startAt: string; reason: string | null; }

@@ -18,7 +18,7 @@ import { ClientSubclient } from '../../../core/models/client-subclients.models';
 import { LocationsService } from '../../../core/services/locations.service';
 import { CargoTypeService } from '../../../core/services/cargo-types.service';
 import { OperationsService } from '../../../core/services/operations.service';
-import { VehiclesService, FleetVehicle } from '../../../core/services/vehicles.service';
+import { VehiclesService, FleetVehicle, DriverOption } from '../../../core/services/vehicles.service';
 import { InternalServiceOrderRequest } from '../../../core/models/internal-service-orders.models';
 
 @Component({
@@ -47,21 +47,25 @@ export class DirectInternalOrderDialogComponent {
     serviceType: ['LCL' as 'FCL'|'LCL', Validators.required],
     reference: [''], originLocationId: [0, [Validators.required, Validators.min(1)]],
     destinationLocationId: [0, [Validators.required, Validators.min(1)]],
-    scheduledDate: [this.data.scheduledDate], statusId: [0], vehicleId: [0],
+    scheduledDate: [this.data.scheduledDate], statusId: [0], vehicleId: [0], driverId: [0],
     cargoTypeId: [0], containerNumber: [''], packages: [1, [Validators.required, Validators.min(1)]],
     weightKg: [null as number|null], cubicMeters: [null as number|null], observations: ['']
   });
   clients: Client[] = []; subclients: ClientSubclient[] = []; clientOrders: ClientServiceOrder[] = []; locations: Location[] = [];
   originLocations: Array<Location | ClientSubclientLocation> = []; destinationLocations: Array<Location | ClientSubclientLocation> = [];
-  cargoTypes: CargoType[] = []; statuses: Status[] = []; vehicles: FleetVehicle[] = [];
-  loading = true; saving = false; errorMessage = '';
+  cargoTypes: CargoType[] = []; statuses: Status[] = []; vehicles: FleetVehicle[] = []; drivers: DriverOption[] = [];
+  loading = true; saving = false; errorMessage = ''; private driverSelectionChanged = false;
   get isFcl(): boolean { return this.form.controls.serviceType.value === 'FCL'; }
   get manualOrder(): boolean { return this.form.controls.clientOrderMode.value === 'MANUAL'; }
   get selectedVehicle(): FleetVehicle | undefined { return this.vehicles.find(v => v.id === this.form.controls.vehicleId.value); }
+  relationName(relation: ClientSubclient): string {
+    const selectedClientId = this.form.controls.clientId.value;
+    return relation.clientId === selectedClientId ? relation.subclientName : relation.clientName;
+  }
 
   constructor() {
-    forkJoin({ clients: this.clientsApi.getActiveClients(), locations: this.locationsApi.listActive(), cargo: this.cargoApi.getActiveCargoTypes(), statuses: this.operationsApi.getStatuses('OS_INTERNA'), vehicles: this.vehiclesApi.listActive() }).subscribe({
-      next: x => { this.clients = x.clients.filter(c=>c.active); this.locations=x.locations.filter(l=>l.active); this.originLocations=this.locations; this.destinationLocations=this.locations; this.cargoTypes=x.cargo.filter(c=>c.active&&c.container); this.statuses=x.statuses; this.vehicles=x.vehicles.filter(v=>v.active&&v.type!=='CARRETA'); this.loading=false; },
+    forkJoin({ clients: this.clientsApi.getActiveClients(), locations: this.locationsApi.listActive(), cargo: this.cargoApi.getActiveCargoTypes(), statuses: this.operationsApi.getStatuses('OS_INTERNA'), vehicles: this.vehiclesApi.listActive(), drivers: this.vehiclesApi.getDrivers() }).subscribe({
+      next: x => { this.clients = x.clients.filter(c=>c.active); this.locations=x.locations.filter(l=>l.active); this.originLocations=this.locations; this.destinationLocations=this.locations; this.cargoTypes=x.cargo.filter(c=>c.active&&c.container); this.statuses=x.statuses; this.vehicles=x.vehicles.filter(v=>v.active&&v.type!=='CARRETA'); this.drivers=x.drivers; this.loading=false; },
       error: e => { this.errorMessage=e?.error?.message||'No se pudieron cargar los catálogos.'; this.loading=false; }
     });
   }
@@ -100,6 +104,24 @@ export class DirectInternalOrderDialogComponent {
   }
   locationId(location: Location | ClientSubclientLocation): number { return 'locationId' in location ? location.locationId : location.id; }
   locationLabel(location: Location | ClientSubclientLocation): string { return 'locationName' in location ? `${location.locationName} · ${location.address}` : `${location.name} · ${location.address}`; }
+  vehicleChanged(id: number): void {
+    this.driverSelectionChanged = false;
+    if (!id) {
+      this.form.controls.driverId.setValue(0);
+      return;
+    }
+    // El selector permite elegir chofer tanto si la unidad tiene asignación
+    // habitual como si no. La asignación habitual solo se propone; no bloquea
+    // la selección manual ni borra el chofer actual si no existe habitual.
+    this.vehiclesApi.getHabitualDriver(id).subscribe({
+      next: driver => {
+        if (this.driverSelectionChanged || this.form.controls.vehicleId.value !== id) return;
+        if (driver?.id) this.form.controls.driverId.setValue(driver.id);
+      },
+      error: () => this.errorMessage = 'No se pudo consultar el chofer habitual de la unidad. Puedes seleccionar el chofer manualmente.'
+    });
+  }
+  driverChanged(): void { this.driverSelectionChanged = true; }
   existingOrderChanged(id: number): void {
     const order = this.clientOrders.find(o => o.id === id);
     if (order) this.form.patchValue({ serviceType: order.serviceType, reference: order.reference || '' });
@@ -115,7 +137,7 @@ export class DirectInternalOrderDialogComponent {
       clientId:v.clientId, clientSubclientId:v.clientSubclientId||null, clientServiceOrderId:selected?.id ?? null, clientOrderNumber:selected?.clientOrderNumber ?? v.manualClientOrderNumber.trim(),
       serviceType:v.serviceType, reference:v.reference.trim()||null, originLocationId:v.originLocationId,destinationLocationId:v.destinationLocationId,
       providerId:null,scheduledDate:v.scheduledDate||null,statusId:v.statusId||null,billingStatus:'PENDIENTE',observations:v.observations.trim()||null,
-      vehicleId:v.vehicleId||null,
+      vehicleId:v.vehicleId||null, driverId:v.driverId||null,
       fclDetail:this.isFcl?{cargoTypeId:v.cargoTypeId,containerNumber:v.containerNumber.trim()||null,cubicMeters:v.cubicMeters,emptyWarehouseLocationId:null,returnDueDate:null,memo:null}:null,
       lclDetail:this.isFcl?null:{packages:v.packages,weightKg:v.weightKg,cubicMeters:v.cubicMeters},
       scheduleReason:'Creación directa desde el planificador'

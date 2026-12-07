@@ -13,5 +13,6 @@ export interface CurrentUser {
     firstName: string;
     lastName: string;
     role: string;
+    canViewAudit?: boolean;
     permissions?: string[];
 }

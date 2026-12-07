@@ -26,6 +26,8 @@ import com.lmoving.intranet.cargotype.CargoType;
 import com.lmoving.intranet.cargotype.repository.CargoTypeRepository;
 import com.lmoving.intranet.client.Client;
 import com.lmoving.intranet.client.repository.ClientRepository;
+import com.lmoving.intranet.client.repository.ClientAliasRepository;
+import com.lmoving.intranet.client.service.ClientAliasService;
 import com.lmoving.intranet.operation.Operation;
 import com.lmoving.intranet.operation.OperationRepository;
 import com.lmoving.intranet.operation.OperationRequest;
@@ -45,6 +47,7 @@ public class OperationImportService {
     private final OperationImportFileRepository fileRepository;
     private final OperationImportProfileRepository profileRepository;
     private final ClientRepository clientRepository;
+    private final ClientAliasRepository clientAliasRepository;
     private final CargoTypeRepository cargoTypeRepository;
     private final OperationRepository operationRepository;
     private final OperationService operationService;
@@ -53,13 +56,14 @@ public class OperationImportService {
 
     public OperationImportService(OperationImportBatchRepository batchRepository,
             OperationImportFileRepository fileRepository, OperationImportProfileRepository profileRepository,
-            ClientRepository clientRepository, CargoTypeRepository cargoTypeRepository,
+            ClientRepository clientRepository, ClientAliasRepository clientAliasRepository, CargoTypeRepository cargoTypeRepository,
             OperationRepository operationRepository, OperationService operationService,
             AuditLogService auditLogService, ObjectMapper objectMapper) {
         this.batchRepository = batchRepository;
         this.fileRepository = fileRepository;
         this.profileRepository = profileRepository;
         this.clientRepository = clientRepository;
+        this.clientAliasRepository = clientAliasRepository;
         this.cargoTypeRepository = cargoTypeRepository;
         this.operationRepository = operationRepository;
         this.operationService = operationService;
@@ -195,6 +199,11 @@ public class OperationImportService {
                 addClientMatch(clientsByName, normalize(client.getBusinessName()), client);
                 addClientMatch(clientsByName, normalize(client.getDocumentNumber()), client);
             }
+            for (var alias : clientAliasRepository.findAllByActiveTrue()) {
+                if (alias.getClient().isActive()) {
+                    addClientMatch(clientsByName, normalize(alias.getAlias()), alias.getClient());
+                }
+            }
             Map<String, CargoType> cargoByName = cargoTypes.stream().collect(Collectors.toMap(
                     c -> normalize(c.getName()), c -> c, (a, b) -> a));
             List<Operation> existing = operationRepository.findAll();
@@ -215,6 +224,7 @@ public class OperationImportService {
                 List<String> issues = new ArrayList<>();
                 List<Client> clientMatches = clientsByName.getOrDefault(normalize(values.get("client")), List.of());
                 Client client = clientMatches.size() == 1 ? clientMatches.get(0) : null;
+                if (client != null) values.put("client", client.getBusinessName());
                 CargoResolution cargoResolution = resolveCargoAndQuantity(values.get("cargoType"),
                         values.get("quantity"), cargoTypes, cargoByName, issues);
                 CargoType cargo = cargoResolution.cargoType();

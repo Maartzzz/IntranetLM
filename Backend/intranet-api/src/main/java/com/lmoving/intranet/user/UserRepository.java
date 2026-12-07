@@ -15,4 +15,5 @@ public interface UserRepository extends JpaRepository<User, String> {
         String documentNumber
     );
     List<User> findByRole(Role role);
+    List<User> findByActiveTrueOrderByLastNameAscFirstNameAsc();
 }

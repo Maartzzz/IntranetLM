@@ -1,5 +1,6 @@
 package com.lmoving.intranet.osinterna.schedule.dto;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public record ScheduleOrderResponse(
@@ -25,5 +26,7 @@ public record ScheduleOrderResponse(
     ScheduleFclDetailResponse fclDetail,
     ScheduleLclDetailResponse lclDetail,
     Long vehicleId, String assignedVehiclePlate, String assignedVehicleType, String assignedTrailerPlate,
-    Long clientSubclientId, String subclientName
+    Long assignedDriverId, String assignedDriverUsername, String assignedDriverName,
+    Long clientSubclientId, String subclientName,
+    BigDecimal appliedRatePrice, String appliedRateCurrency, String appliedRateBillingUnit
 ) {}

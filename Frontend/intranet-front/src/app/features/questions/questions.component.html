@@ -3,10 +3,17 @@
     <div class="page-heading">
       <span class="eyebrow">Capacitación</span>
       <h1>Banco de preguntas</h1>
-      <p>Organiza y mantiene las preguntas que se utilizan en las evaluaciones.</p>
+      <p>
+        Organiza y mantiene las preguntas que se utilizan en las evaluaciones.
+      </p>
     </div>
 
-    <button *ngIf="canCreate" type="button" class="primary-button" (click)="newQuestion()">
+    <button
+      *ngIf="canCreate"
+      type="button"
+      class="primary-button"
+      (click)="newQuestion()"
+    >
       <span aria-hidden="true">+</span>
       Nueva pregunta
     </button>
@@ -26,7 +33,14 @@
         <div class="empty-icon" aria-hidden="true">?</div>
         <h2>El banco todavía está vacío</h2>
         <p>Agrega preguntas para comenzar a configurar las evaluaciones.</p>
-        <button *ngIf="canCreate" type="button" class="primary-button" (click)="newQuestion()">Crear primera pregunta</button>
+        <button
+          *ngIf="canCreate"
+          type="button"
+          class="primary-button"
+          (click)="newQuestion()"
+        >
+          Crear primera pregunta
+        </button>
       </div>
     } @else {
       <div class="list-heading">
@@ -40,20 +54,30 @@
         @for (question of questions; track question.id) {
           <article class="question-card">
             <div class="card-topline">
-              <span class="question-reference">Pregunta #{{ question.id }}</span>
-              <span class="status" [class.active]="question.active" [class.inactive]="!question.active">
+              <span class="question-reference"
+                >Pregunta #{{ question.id }}</span
+              >
+              <span
+                class="status"
+                [class.active]="question.active"
+                [class.inactive]="!question.active"
+              >
                 <span class="status-dot"></span>
-                {{ question.active ? 'Activa' : 'Inactiva' }}
+                {{ question.active ? "Activa" : "Inactiva" }}
               </span>
             </div>
 
             <div class="question-main">
               <h3>{{ question.questionText }}</h3>
-              <div class="options-heading">Alternativas <span>{{ question.options.length }}</span></div>
+              <div class="options-heading">
+                Alternativas <span>{{ question.options.length }}</span>
+              </div>
               <div class="options-grid">
                 @for (option of question.options; track option.id) {
                   <div class="option" [class.correct]="option.correct">
-                    <span class="option-marker">{{ option.correct ? '✓' : '○' }}</span>
+                    <span class="option-marker">{{
+                      option.correct ? "✓" : "○"
+                    }}</span>
                     <span class="option-text">{{ option.optionText }}</span>
                     @if (option.correct) {
                       <span class="correct-label">Correcta</span>
@@ -64,13 +88,34 @@
             </div>
 
             <footer class="question-footer">
-              <span class="answer-hint">✓ La alternativa marcada es la respuesta correcta</span>
+              <span class="answer-hint"
+                >✓ La alternativa marcada es la respuesta correcta</span
+              >
               <div class="question-actions">
-                <button *ngIf="canEdit" type="button" class="action-button edit-button" (click)="editQuestion(question)">Editar</button>
-                <button *ngIf="canEdit" type="button" class="action-button state-button" (click)="toggleActive(question)">
-                  {{ question.active ? 'Desactivar' : 'Activar' }}
+                <button
+                  *ngIf="canEdit"
+                  type="button"
+                  class="action-button edit-button"
+                  (click)="editQuestion(question)"
+                >
+                  Editar
                 </button>
-                <button *ngIf="canDelete" type="button" class="action-button delete-button" (click)="deleteQuestion(question)">Eliminar</button>
+                <button
+                  *ngIf="canEdit"
+                  type="button"
+                  class="action-button state-button"
+                  (click)="toggleActive(question)"
+                >
+                  {{ question.active ? "Desactivar" : "Activar" }}
+                </button>
+                <button
+                  *ngIf="canDelete"
+                  type="button"
+                  class="action-button delete-button"
+                  (click)="deleteQuestion(question)"
+                >
+                  Eliminar
+                </button>
               </div>
             </footer>
           </article>

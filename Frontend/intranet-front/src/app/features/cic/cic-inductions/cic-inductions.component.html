@@ -1,0 +1,100 @@
+<section class="inductions-page">
+  <button class="back-link" type="button" (click)="volver()">
+    ← Volver al CIC
+  </button>
+  <header class="page-heading">
+    <p class="eyebrow">FORMACIÓN CORPORATIVA</p>
+    <h1>Inducciones y videos</h1>
+    <p>Consulta el material audiovisual y registra tu avance de revisión.</p>
+  </header>
+  <p class="notice error" *ngIf="error">{{ error }}</p>
+  <p class="notice" *ngIf="cargando">Cargando inducciones...</p>
+  <div class="empty" *ngIf="!cargando && !inducciones.length && !error">
+    <h2>Aún no hay inducciones publicadas</h2>
+    <p>Cuando se publiquen videos, estarán disponibles en esta sección.</p>
+  </div>
+  <div class="inductions-layout" *ngIf="!cargando && inducciones.length">
+    <main class="player-panel" *ngIf="seleccionada as item">
+      <div class="video-frame">
+        <video
+          #video
+          controls
+          preload="metadata"
+          [src]="videoSrc"
+          (timeupdate)="alActualizarVideo(video)"
+          (ended)="alActualizarVideo(video)"
+        ></video>
+      </div>
+      <div class="player-content">
+        <div class="item-meta">
+          <span>INDUCCIÓN</span
+          ><span *ngIf="item.publicadoEn"
+            >Publicado {{ item.publicadoEn | date: "dd/MM/yyyy" }}</span
+          >
+        </div>
+        <h2>{{ item.titulo }}</h2>
+        <p *ngIf="item.descripcion">{{ item.descripcion }}</p>
+        <div class="progress-info" *ngIf="registro">
+          <span>{{
+            registro.vista
+              ? "Video visto"
+              : registro.revisada
+                ? "Revisión registrada"
+                : "Pendiente de revisión"
+          }}</span>
+          <span *ngIf="registro.duracionSegundos"
+            >{{ porcentaje(item) }}% visualizado</span
+          >
+        </div>
+        <div class="progress-track" *ngIf="registro?.duracionSegundos">
+          <span [style.width.%]="porcentaje(item)"></span>
+        </div>
+        <div class="player-actions">
+          <button
+            type="button"
+            class="primary-button"
+            (click)="marcarRevisada()"
+            [disabled]="registro?.revisada"
+          >
+            {{
+              registro?.revisada
+                ? "Revisión registrada"
+                : "Marcar como revisada"
+            }}
+          </button>
+          <small *ngIf="guardandoProgreso">Guardando progreso...</small>
+          <small *ngIf="registro?.vista"
+            >Completaste al menos el 75% del video.</small
+          >
+        </div>
+      </div>
+    </main>
+    <aside class="playlist">
+      <h2>
+        Biblioteca <span>{{ inducciones.length }}</span>
+      </h2>
+      <button
+        type="button"
+        class="playlist-item"
+        *ngFor="let item of inducciones"
+        [class.active]="seleccionada?.id === item.id"
+        (click)="seleccionar(item)"
+      >
+        <span class="play-icon">▶</span
+        ><span class="playlist-copy"
+          ><strong>{{ item.titulo }}</strong
+          ><small>{{
+            item.duracionSegundos
+              ? (item.duracionSegundos * 1000 | date: "m:ss" : "UTC")
+              : "Video de inducción"
+          }}</small></span
+        >
+        <span
+          class="complete-mark"
+          *ngIf="seleccionada?.id === item.id && registro?.vista"
+          >✓</span
+        >
+      </button>
+    </aside>
+  </div>
+</section>

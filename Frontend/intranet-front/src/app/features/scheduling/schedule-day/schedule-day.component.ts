@@ -5,9 +5,11 @@ import { ScheduleOrder } from '../../../core/models/schedule.models';
 import { ScheduleService } from '../../../core/services/schedule.service';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { DirectInternalOrderDialogComponent } from './direct-internal-order-dialog.component';
-import { VehiclesService, FleetVehicle } from '../../../core/services/vehicles.service';
+import { VehiclesService, FleetVehicle, DriverOption } from '../../../core/services/vehicles.service';
 import { HttpClient } from '@angular/common/http';
 import { AuthService } from '../../../core/auth/auth.service';
+import { OperationsService } from '../../../core/services/operations.service';
+import { InternalServiceOrderDialogComponent } from '../../operations/operation-detail/internal-service-order-dialog/internal-service-order-dialog.component';
 
 type ServiceFilter = 'ALL' | 'FCL' | 'LCL';
 
@@ -26,10 +28,13 @@ export class ScheduleDayComponent implements OnInit {
   private readonly vehiclesApi = inject(VehiclesService);
   private readonly http = inject(HttpClient);
   private readonly authService = inject(AuthService);
+  private readonly operationsApi = inject(OperationsService);
 
   get canAssignVehicle(): boolean { return this.authService.hasPermission('FLEET.EDIT'); }
   get canCreateInternalOrder(): boolean { return this.authService.hasPermission('INTERNAL_ORDERS.CREATE'); }
+  get canEditInternalOrder(): boolean { return this.authService.hasPermission('INTERNAL_ORDERS.EDIT'); }
   vehicles: FleetVehicle[] = [];
+  drivers: DriverOption[] = [];
 
   dateKey = '';
   weekStart = '';
@@ -42,6 +47,7 @@ export class ScheduleDayComponent implements OnInit {
 
   ngOnInit(): void {
     this.vehiclesApi.listActive().subscribe({ next: rows => this.vehicles = rows.filter(v => v.type !== 'CARRETA') });
+    this.vehiclesApi.getDrivers().subscribe({ next: rows => this.drivers = rows });
     this.route.paramMap.subscribe(params => {
       this.dateKey = params.get('date') ?? '';
       this.weekStart = this.route.snapshot.queryParamMap.get('weekStart') ?? '';
@@ -86,16 +92,90 @@ export class ScheduleDayComponent implements OnInit {
     this.serviceFilter = filter;
   }
 
+  /** Resuelve la unidad actual usando primero la relación y luego la fotografía histórica. */
+  selectedVehicleId(order: ScheduleOrder): number | '' {
+    if (order.vehicleId != null) return order.vehicleId;
+    const plate = order.assignedVehiclePlate?.trim().toLocaleLowerCase();
+    if (!plate) return '';
+    return this.vehicles.find(vehicle => vehicle.plate?.trim().toLocaleLowerCase() === plate)?.id ?? '';
+  }
+
+  /** Resuelve el chofer actual usando el ID o, como respaldo, los datos históricos. */
+  selectedDriverId(order: ScheduleOrder): number | '' {
+    if (order.assignedDriverId != null) return order.assignedDriverId;
+    const username = order.assignedDriverUsername?.trim().toLocaleLowerCase();
+    const name = order.assignedDriverName?.trim().toLocaleLowerCase();
+    const driver = this.drivers.find(item =>
+      (username && item.username?.trim().toLocaleLowerCase() === username) ||
+      (name && item.fullName?.trim().toLocaleLowerCase() === name)
+    );
+    return driver?.id ?? '';
+  }
+
   hasVehicleOption(order: ScheduleOrder): boolean {
-    return order.vehicleId != null && !this.vehicles.some(vehicle => vehicle.id === order.vehicleId);
+    const selectedId = this.selectedVehicleId(order);
+    return selectedId !== '' && !this.vehicles.some(vehicle => vehicle.id === selectedId);
   }
 
   assignVehicle(order: ScheduleOrder, value: string): void {
     if (!this.canAssignVehicle) return;
     const vehicleId = value ? Number(value) : null;
-    this.http.patch(`/api/internal-service-orders/${order.id}/vehicle`, { vehicleId }).subscribe({
+    this.http.patch(`/api/internal-service-orders/${order.id}/vehicle`, { vehicleId, driverId: vehicleId ? this.selectedDriverId(order) || null : null }).subscribe({
       next: () => this.loadDay(),
       error: err => { this.errorMessage = err?.error?.message || 'No se pudo asignar el vehículo.'; }
+    });
+  }
+
+  assignDriver(order: ScheduleOrder, value: string): void {
+    const vehicleId = this.selectedVehicleId(order);
+    if (!this.canAssignVehicle || vehicleId === '') return;
+    const driverId = value ? Number(value) : null;
+    this.http.patch(`/api/internal-service-orders/${order.id}/vehicle`, {
+      vehicleId,
+      driverId
+    }).subscribe({
+      next: () => this.loadDay(),
+      error: err => { this.errorMessage = err?.error?.message || 'No se pudo asignar el chofer.'; }
+    });
+  }
+
+  openConfigureOrder(order: ScheduleOrder): void {
+    if (!this.canEditInternalOrder) return;
+    this.operationsApi.getInternalServiceOrders(order.clientId).subscribe({
+      next: rows => {
+        const fullOrder = rows.find(item => item.id === order.id);
+        if (!fullOrder) {
+          this.errorMessage = 'No se pudo recuperar el detalle completo de la O/S interna.';
+          return;
+        }
+        const clientOrder: any = {
+          id: fullOrder.clientServiceOrderId ?? 0,
+          clientOrderNumber: fullOrder.clientOrderNumber,
+          clientId: fullOrder.clientId,
+          clientName: fullOrder.clientName,
+          operationId: null,
+          operationNumber: null,
+          reference: fullOrder.reference,
+          serviceType: fullOrder.serviceType,
+          receivedDate: null,
+          estimatedArrivalDate: null,
+          origin: fullOrder.originName,
+          destination: fullOrder.destinationName,
+          observation: fullOrder.observations,
+          statusId: 0,
+          statusName: '',
+          statusColor: null,
+          fclQuantities: [],
+          totalPackages: null,
+          createdAt: '', updatedAt: '', active: true
+        };
+        const dialogRef = this.dialog.open(InternalServiceOrderDialogComponent, {
+          width: '860px', maxWidth: '96vw', maxHeight: '92vh', autoFocus: false,
+          data: { clientOrder, distribution: { fcl: [], availablePackages: null }, order: fullOrder }
+        });
+        dialogRef.afterClosed().subscribe(result => { if (result) this.loadDay(); });
+      },
+      error: err => { this.errorMessage = err?.error?.message || 'No se pudo cargar la O/S para editarla.'; }
     });
   }
 

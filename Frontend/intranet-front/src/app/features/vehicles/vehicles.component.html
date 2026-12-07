@@ -5,11 +5,15 @@
       <h1>Vehículos</h1>
       <p>Consulta las unidades, sus acoplamientos y los choferes asignados.</p>
     </div>
-    <div class="actions">
-      <button (click)="openAssignment()" [disabled]="!drivers.length || !assignableVehicles.length">Asignar chofer</button>
-      <button (click)="openCoupling()" [disabled]="!tractors.length || !trailers.length">Nuevo acoplamiento</button>
-      <button class="primary" (click)="newVehicle()">Registrar vehículo</button>
-    </div>
+    @if (canEdit || canCreate) {
+      <div class="actions">
+        @if (canEdit) {
+          <button (click)="openAssignment()" [disabled]="!drivers.length || !assignableVehicles.length">Asignar chofer</button>
+          <button (click)="openCoupling()" [disabled]="!tractors.length || !trailers.length">Nuevo acoplamiento</button>
+        }
+        @if (canCreate) { <button class="primary" (click)="newVehicle()">Registrar vehículo</button> }
+      </div>
+    }
   </header>
 
   @if (error) { <p class="feedback error">{{ error }}</p> }
@@ -69,7 +73,7 @@
                 <td>{{ v.type === 'CARRETA' ? 'No aplica' : driversForVehicle(v.id) }}</td>
                 <td>{{ v.type === 'TRACTO' ? ('Carreta: ' + (v.currentTrailerPlate || 'Sin acoplar')) : v.type === 'CARRETA' ? ('Tracto: ' + (v.currentTractorPlate || 'Sin acoplar')) : 'No aplica' }}</td>
                 <td><span class="status" [class.inactive]="!v.active">{{ v.active ? 'Activo' : 'Inactivo' }}</span></td>
-                <td class="row-actions"><button class="link" (click)="openDetail(v)">Detalle</button><button class="link" (click)="edit(v)">Editar</button></td>
+                <td class="row-actions"><button class="link" (click)="openDetail(v)">Detalle</button>@if (canEdit) { <button class="link" (click)="edit(v)">Editar</button> }</td>
               </tr>
             } @empty { <tr><td colspan="7" class="empty-state">No hay unidades que coincidan con los filtros.</td></tr> }
           </tbody>
@@ -81,10 +85,10 @@
   <section class="panel">
     <div class="section-heading"><div><h2>Asignaciones vigentes</h2><p>Un chofer puede tener más de una asignación; las advertencias no bloquean el registro.</p></div></div>
     <div class="table-wrap"><table>
-      <thead><tr><th>Chofer</th><th>Licencia</th><th>Vehículo</th><th>Tipo</th><th>Desde</th><th>Motivo</th><th>Observaciones</th><th></th></tr></thead>
+      <thead><tr><th>Chofer</th><th>Vehículo</th><th>Tipo</th><th>Desde</th><th>Chofer habitual</th><th>Motivo</th><th>Observaciones</th><th></th></tr></thead>
       <tbody>
         @for (a of activeAssignments; track a.id) {
-          <tr><td>{{ a.driverName }} <small>({{ a.driverUsername }})</small></td><td>{{ a.licenseNumber }}</td><td><strong>{{ a.vehiclePlate }}</strong></td><td>{{ a.vehicleType }}</td><td>{{ a.startAt | date:'dd/MM/yyyy HH:mm' }}</td><td>{{ a.reason }}</td><td>{{ a.observations || '—' }}</td><td><button class="link" (click)="closeAssignment(a)">Finalizar</button></td></tr>
+          <tr><td>{{ a.driverName }} <small>({{ a.driverUsername }})</small></td><td><strong>{{ a.vehiclePlate }}</strong></td><td>{{ a.vehicleType }}</td><td>{{ a.startAt | date:'dd/MM/yyyy HH:mm' }}</td><td>{{ a.habitual ? 'Sí' : 'No' }}</td><td>{{ a.reason }}</td><td>{{ a.observations || '—' }}</td><td>@if (canEdit) { @if (!a.habitual) { <button class="link" (click)="markHabitual(a)">Hacer habitual</button> } <button class="link" (click)="closeAssignment(a)">Finalizar</button> }</td></tr>
         } @empty { <tr><td colspan="8" class="empty-state">No hay asignaciones vigentes.</td></tr> }
       </tbody>
     </table></div>
@@ -92,8 +96,8 @@
 
   <section class="panel">
     <div class="section-heading"><div><h2>Historial de asignaciones</h2><p>Registro de cambios de chofer por unidad.</p></div></div>
-    <div class="table-wrap"><table><thead><tr><th>Chofer</th><th>Vehículo</th><th>Desde</th><th>Hasta</th><th>Motivo</th><th>Observaciones</th></tr></thead>
-      <tbody>@for (a of assignments; track a.id) { <tr><td>{{ a.driverName }}</td><td>{{ a.vehiclePlate }}</td><td>{{ a.startAt | date:'dd/MM/yyyy HH:mm' }}</td><td>{{ a.endAt ? (a.endAt | date:'dd/MM/yyyy HH:mm') : 'Vigente' }}</td><td>{{ a.reason }}</td><td>{{ a.observations || '—' }}</td></tr> } @empty { <tr><td colspan="6" class="empty-state">Sin historial de asignaciones.</td></tr> }</tbody>
+    <div class="table-wrap"><table><thead><tr><th>Chofer</th><th>Vehículo</th><th>Desde</th><th>Hasta</th><th>Habitual</th><th>Motivo</th><th>Observaciones</th></tr></thead>
+      <tbody>@for (a of assignments; track a.id) { <tr><td>{{ a.driverName }}</td><td>{{ a.vehiclePlate }}</td><td>{{ a.startAt | date:'dd/MM/yyyy HH:mm' }}</td><td>{{ a.endAt ? (a.endAt | date:'dd/MM/yyyy HH:mm') : 'Vigente' }}</td><td>{{ a.habitual ? 'Sí' : 'No' }}</td><td>{{ a.reason }}</td><td>{{ a.observations || '—' }}</td></tr> } @empty { <tr><td colspan="7" class="empty-state">Sin historial de asignaciones.</td></tr> }</tbody>
     </table></div>
   </section>
 
@@ -116,7 +120,7 @@
     </div>
     <section class="relation-card"><h3>Chofer(es) asignado(s)</h3>
       @if (selectedVehicle.type === 'CARRETA') { <p>No aplica para una carreta.</p> }
-      @else { @for (a of vehicleAssignments(selectedVehicle.id); track a.id) { <div class="relation-row"><div><strong>{{ a.driverName }}</strong><small>{{ a.licenseNumber }} · {{ a.reason }}</small></div><span>Desde {{ a.startAt | date:'dd/MM/yyyy HH:mm' }}</span></div> } @empty { <p>Sin chofer asignado actualmente.</p> } }
+      @else { @for (a of vehicleAssignments(selectedVehicle.id); track a.id) { <div class="relation-row"><div><strong>{{ a.driverName }} @if (a.habitual) { <small class="habitual-tag">Chofer habitual</small> }</strong><small>{{ a.reason }}</small></div><span>Desde {{ a.startAt | date:'dd/MM/yyyy HH:mm' }}</span></div> } @empty { <p>Sin chofer asignado actualmente.</p> } }
     </section>
     @if (selectedVehicle.type === 'TRACTO' || selectedVehicle.type === 'CARRETA') {
       <section class="relation-card"><h3>Acoplamiento vigente</h3>
@@ -124,7 +128,7 @@
         @else { <p>{{ selectedVehicle.currentTractorPlate ? 'Tracto asignado: ' + selectedVehicle.currentTractorPlate : 'Sin tracto acoplado.' }}</p> }
       </section>
     }
-    <footer><button (click)="showDetail = false">Cerrar</button><button class="primary" (click)="showDetail = false; edit(selectedVehicle)">Editar unidad</button></footer>
+    <footer><button (click)="showDetail = false">Cerrar</button>@if (canEdit) { <button class="primary" (click)="showDetail = false; edit(selectedVehicle)">Editar unidad</button> }</footer>
   </section></div>
 }
 
@@ -147,17 +151,17 @@
         @if (form.type !== 'CARRETA') {
           <div class="assigned-list">
             <h3>Chofer(es) asignado(s)</h3>
-            @for (a of vehicleAssignments(editingId!); track a.id) { <div class="relation-row"><div><strong>{{ a.driverName }}</strong><small>{{ a.licenseNumber }} · {{ a.reason }}</small></div><span>Vigente</span></div> } @empty { <p>Sin chofer asignado actualmente.</p> }
+            @for (a of vehicleAssignments(editingId!); track a.id) { <div class="relation-row"><div><strong>{{ a.driverName }}</strong><small>{{ a.reason }} @if (a.habitual) { · Chofer habitual }</small></div><span>Vigente</span></div> } @empty { <p>Sin chofer asignado actualmente.</p> }
           </div>
-          <button type="button" (click)="openAssignment(editingVehicle)">Asignar otro chofer</button>
+          @if (canEdit) { <button type="button" (click)="openAssignment(editingVehicle)">Asignar otro chofer</button> }
         }
         @if (form.type === 'TRACTO' || form.type === 'CARRETA') {
           <div class="relation-summary"><span>Acoplamiento vigente</span><strong>{{ form.type === 'TRACTO' ? (editingVehicle?.currentTrailerPlate || 'Sin carreta acoplada') : (editingVehicle?.currentTractorPlate || 'Sin tracto acoplado') }}</strong></div>
-          <button type="button" (click)="openCoupling(editingVehicle)">Registrar / cambiar acoplamiento</button>
+          @if (canEdit) { <button type="button" (click)="openCoupling(editingVehicle)">Registrar / cambiar acoplamiento</button> }
         }
       }
     </section>
-    <footer><button (click)="showForm = false">Cerrar</button><button class="primary" (click)="save(false)" [disabled]="!form.plate.trim()">Guardar y continuar</button><button class="primary" (click)="save(true)" [disabled]="!form.plate.trim()">Guardar y cerrar</button></footer>
+    <footer><button (click)="showForm = false">Cerrar</button>@if (canEdit) { <button class="primary" (click)="save(false)" [disabled]="!form.plate.trim()">Guardar y continuar</button><button class="primary" (click)="save(true)" [disabled]="!form.plate.trim()">Guardar y cerrar</button> }</footer>
   </section></div>
 }
 
@@ -178,10 +182,12 @@
     <header><h2>Asignar chofer a vehículo</h2><button class="close" (click)="showAssignment = false">×</button></header>
     <p class="help">La asignación no es exclusiva. Se mostrarán advertencias si existen otros vínculos vigentes, pero podrás continuar.</p>
     <label>Chofer<select [(ngModel)]="assignment.driverId"><option [ngValue]="null">Seleccionar chofer</option>@for (d of drivers; track d.id) { <option [ngValue]="d.id">{{ d.fullName }} — {{ d.username }} ({{ d.licenseNumber }})</option> }</select></label>
-    <label>Vehículo<select [(ngModel)]="assignment.vehicleId"><option [ngValue]="null">Seleccionar vehículo</option>@for (v of assignableVehicles; track v.id) { <option [ngValue]="v.id">{{ v.plate }} — {{ v.type }}</option> }</select></label>
+    <label>Vehículo<select [(ngModel)]="assignment.vehicleId" (ngModelChange)="onAssignmentVehicleChange($event)"><option [ngValue]="null">Seleccionar vehículo</option>@for (v of assignableVehicles; track v.id) { <option [ngValue]="v.id">{{ v.plate }} — {{ v.type }}</option> }</select></label>
     <label>Inicio<input type="datetime-local" [(ngModel)]="assignment.startAt"></label>
     <label>Motivo<select [(ngModel)]="assignment.reason"><option value="ASIGNACION">Asignación</option><option value="TURNO">Cambio de turno</option><option value="REASIGNACION">Reasignación</option><option value="REEMPLAZO">Reemplazo</option><option value="OTRO">Otro</option></select></label>
     <label>Observaciones<textarea [(ngModel)]="assignment.observations"></textarea></label>
+    <label class="habitual-choice"><input type="checkbox" [(ngModel)]="assignment.habitual"> Marcar como chofer habitual de esta unidad</label>
+    <p class="help">Solo puede existir un chofer habitual vigente por unidad. Las demás asignaciones se conservan para turnos y reemplazos.</p>
     <footer><button (click)="showAssignment = false">Cancelar</button><button class="primary" (click)="saveAssignment()" [disabled]="!assignment.driverId || !assignment.vehicleId">Guardar asignación</button></footer>
   </section></div>
 }

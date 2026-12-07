@@ -4,6 +4,14 @@ import { Observable } from 'rxjs';
 import { Client, ClientRequest } from '../models/clients.models';
 import { Location, LocationRequest } from '../models/locations.models';
 
+export interface ClientAlias {
+  id: number;
+  clientId: number;
+  alias: string;
+  active: boolean;
+  createdAt: string;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -45,5 +53,17 @@ export class ClientService {
 
   changeStatus(id: number, active: boolean): Observable<Client> {
     return this.http.patch<Client>(`${this.apiUrl}/${id}/status`, { active });
+  }
+
+  getClientAliases(clientId: number): Observable<ClientAlias[]> {
+    return this.http.get<ClientAlias[]>(`${this.apiUrl}/${clientId}/aliases`);
+  }
+
+  addClientAlias(clientId: number, alias: string): Observable<ClientAlias> {
+    return this.http.post<ClientAlias>(`${this.apiUrl}/${clientId}/aliases`, { alias });
+  }
+
+  changeClientAliasStatus(clientId: number, aliasId: number, active: boolean): Observable<ClientAlias> {
+    return this.http.patch<ClientAlias>(`${this.apiUrl}/${clientId}/aliases/${aliasId}/status`, { active });
   }
 }

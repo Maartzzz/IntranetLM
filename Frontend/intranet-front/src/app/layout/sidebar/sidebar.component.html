@@ -26,11 +26,12 @@
     }
 
     <!-- Configuración -->
-    @if (hasAnyPermission('FLEET.VIEW', 'ROLES.VIEW', 'USERS.VIEW', 'CLIENTS.VIEW', 'LOCATIONS.VIEW', 'WAREHOUSES.VIEW', 'CONFIGURATION.CARGO_TYPES.VIEW', 'DRIVERS.VIEW', 'REQUIREMENTS.VIEW')) {
+    @if (hasAnyPermission('FLEET.VIEW', 'ROLES.VIEW', 'USERS.VIEW', 'CLIENTS.VIEW', 'LOCATIONS.VIEW', 'WAREHOUSES.VIEW', 'CONFIGURATION.CARGO_TYPES.VIEW', 'DRIVERS.VIEW', 'REQUIREMENTS.VIEW', 'RATES.VIEW')) {
     <div class="nav-section">
     <button
         type="button"
         class="nav-section-button"
+        [class.active-section]="isSectionActive('configuracion')"
         (click)="toggleConfiguracion()"
         [attr.aria-expanded]="configuracionExpanded">
 
@@ -117,6 +118,13 @@
             </a>
         }
 
+        @if (hasPermission('RATES.VIEW')) {
+            <a routerLink="/rates" routerLinkActive="active">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4z M8 9h8 M8 13h4 M15 16h1"/></svg>
+            <span>Servicios y tarifas</span>
+            </a>
+        }
+
         @if (hasPermission('DRIVERS.VIEW')) {
             <a routerLink="/drivers" routerLinkActive="active">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -149,6 +157,7 @@
     <button
         type="button"
         class="nav-section-button"
+        [class.active-section]="isSectionActive('aprendizaje')"
         (click)="toggleAprendizaje()"
         [attr.aria-expanded]="aprendizajeExpanded">
 
@@ -236,6 +245,7 @@
         <button
           type="button"
           class="nav-section-button"
+        [class.active-section]="isSectionActive('operaciones')"
           (click)="toggleOperaciones()"
           [attr.aria-expanded]="operacionesExpanded">
 
@@ -252,7 +262,7 @@
         @if (operacionesExpanded) {
           <div class="nav-submenu">
             @if (hasPermission('OPERATIONS.VIEW')) {
-              <a routerLink="/operations" routerLinkActive="active">
+              <a routerLink="/operations" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M4 4h16v16H4z M8 8h8 M8 12h8 M8 16h5"/>
                 </svg>
@@ -301,6 +311,7 @@
         <button
           type="button"
           class="nav-section-button"
+        [class.active-section]="isSectionActive('reportes')"
           (click)="toggleReportes()"
           [attr.aria-expanded]="reportesExpanded">
           <svg viewBox="0 0 24 24" aria-hidden="true">

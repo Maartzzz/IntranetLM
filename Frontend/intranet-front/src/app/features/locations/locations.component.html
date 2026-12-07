@@ -79,10 +79,48 @@
   }
 
   <section class="panel catalog-panel">
+    <div class="panel-title"><div><h2>Zonas operativas</h2><p>Catálogo de zonas utilizadas posteriormente para tarifas y operaciones.</p></div>
+      @if (canCreate) { <button class="primary-button" type="button" (click)="showZoneForm = !showZoneForm">＋ Nueva zona</button> }
+    </div>
+    @if (showZoneForm && canCreate) {
+      <div class="association-form">
+        <div class="form-grid">
+          <label>Código *<input [(ngModel)]="newZone.code" maxlength="30" placeholder="Ej. CALLAO" /></label>
+          <label>Nombre *<input [(ngModel)]="newZone.name" maxlength="120" placeholder="Ej. Callao" /></label>
+          <label class="wide">Descripción<input [(ngModel)]="newZone.description" maxlength="300" /></label>
+        </div>
+        <div class="form-actions"><button class="primary-button" type="button" [disabled]="saving || !newZone.code.trim() || !newZone.name.trim()" (click)="createZone()">Guardar zona</button><button class="text-button" type="button" (click)="showZoneForm = false">Cancelar</button></div>
+      </div>
+    }
+    @if (zones.length) {
+      <div class="catalog-list">@for (zone of zones; track zone.id) {
+        <div class="catalog-row"><div><strong>{{ zone.name }} · {{ zone.code }}</strong><p>{{ zone.description || 'Sin descripción' }}</p></div><span class="status" [class.off]="!zone.active">{{ zone.active ? 'Activa' : 'Inactiva' }}</span>@if (canChangeStatus) { <button class="text-button" type="button" (click)="toggleZoneStatus(zone)">{{ zone.active ? 'Desactivar' : 'Activar' }}</button> }</div>
+      }</div>
+    } @else { <div class="empty-state compact">No hay zonas registradas.</div> }
+  </section>
+
+  <section class="panel catalog-panel">
     <div class="panel-title"><div><h2>Catálogo de ubicaciones</h2><p>Registro maestro de ubicaciones físicas disponibles.</p></div><span class="count">{{ locations.length }} registros</span></div>
     @if (locations.length) {
       <div class="catalog-list">@for (location of locations; track location.id) {
-        <div class="catalog-row"><div><strong>{{ location.name }}</strong><p>{{ location.address }} · {{ location.district || 'Sin distrito' }}</p></div><span class="status" [class.off]="!location.active">{{ location.active ? 'Activa' : 'Inactiva' }}</span>
+        <div class="catalog-row"><div><strong>{{ location.name }}</strong><p>{{ location.address }} · {{ location.district || 'Sin distrito' }}</p><p><b>Zona vigente:</b> {{ zoneByLocation[location.id]?.zoneName || 'Sin zona asignada' }}</p></div><span class="status" [class.off]="!location.active">{{ location.active ? 'Activa' : 'Inactiva' }}</span>
+          @if (canEdit && location.active && zones.length) {
+            <div class="zone-assignment">
+              <select [(ngModel)]="zoneSelections[location.id]"><option [ngValue]="null">Seleccionar zona</option>@for (zone of zones; track zone.id) { <option [ngValue]="zone.id">{{ zone.name }} ({{ zone.code }})</option> }</select>
+              <input type="datetime-local" [(ngModel)]="zoneStartAtByLocation[location.id]" aria-label="Fecha de inicio de zona" />
+              <input [(ngModel)]="zoneReasonByLocation[location.id]" maxlength="300" placeholder="Motivo del cambio (opcional)" />
+              <button class="text-button" type="button" [disabled]="saving || !zoneSelections[location.id]" (click)="assignZone(location)">Asignar / cambiar zona</button>
+            </div>
+          }
+          <button class="text-button" type="button" (click)="toggleZoneHistory(location)">{{ historyVisible[location.id] ? 'Ocultar historial' : 'Ver historial' }}</button>
+          @if (historyVisible[location.id]) {
+            <div class="zone-history">
+              @for (item of zoneHistoryByLocation[location.id] || []; track item.id) {
+                <p><b>{{ item.zoneName }} ({{ item.zoneCode }})</b> · Desde {{ item.startAt | date:'dd/MM/yyyy HH:mm' }} · @if (item.endAt) { Hasta {{ item.endAt | date:'dd/MM/yyyy HH:mm' }} } @else { Vigente } · {{ item.reason || 'Sin motivo' }}</p>
+              }
+              @if (!(zoneHistoryByLocation[location.id].length)) { <p>Sin historial registrado.</p> }
+            </div>
+          }
           @if (canChangeStatus) { <button class="text-button" type="button" (click)="toggleLocation(location)">{{ location.active ? 'Desactivar' : 'Activar' }}</button> }
         </div>
       }</div>

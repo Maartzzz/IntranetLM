@@ -54,6 +54,36 @@
         <section class="content-section">
           <div class="section-head">
             <div>
+              <h3>Alias para importaciones</h3>
+              <p>Nombres alternativos que se reconocerán al importar Excel para este cliente.</p>
+            </div>
+          </div>
+          @if (canManage) {
+            <div class="form relation-form">
+              <label>
+                Nuevo alias
+                <input [(ngModel)]="newAlias" maxlength="200" placeholder="Ej. EMIMTRE" />
+              </label>
+              <button class="secondary" type="button" [disabled]="busy || !newAlias.trim()" (click)="addAlias()">Agregar alias</button>
+            </div>
+          }
+          <div class="relations">
+            @for (alias of aliases; track alias.id) {
+              <div class="relation" [class.inactive]="!alias.active">
+                <span class="relation-copy"><b>{{ alias.alias }}</b><small>{{ alias.active ? 'Reconocido en importaciones' : 'Inactivo' }}</small></span>
+                @if (canManage) {
+                  <button class="plain" type="button" (click)="aliasStatus(alias)">{{ alias.active ? 'Desactivar' : 'Activar' }}</button>
+                }
+              </div>
+            } @empty {
+              <p class="empty">Este cliente todavía no tiene alias registrados.</p>
+            }
+          </div>
+        </section>
+
+        <section class="content-section">
+          <div class="section-head">
+            <div>
               <h3>Empresas relacionadas</h3>
               <p>Empresas que pueden intervenir en los servicios de este cliente.</p>
             </div>

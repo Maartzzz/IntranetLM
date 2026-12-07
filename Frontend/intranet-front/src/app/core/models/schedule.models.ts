@@ -33,10 +33,16 @@ export interface ScheduleOrder {
   statusId: number | null;
   statusName: string | null;
   vehicleId: number | null;
+  assignedDriverId?: number | null;
+  assignedDriverUsername?: string | null;
+  assignedDriverName?: string | null;
   assignedVehiclePlate: string | null;
   assignedVehicleType: string | null;
   assignedTrailerPlate: string | null;
   billingStatus: string | null;
+  appliedRatePrice?: number | null;
+  appliedRateCurrency?: string | null;
+  appliedRateBillingUnit?: string | null;
   observations: string | null;
   fclDetail: ScheduleFclDetail | null;
   lclDetail: ScheduleLclDetail | null;

@@ -26,6 +26,9 @@ public class DriverVehicleAssignment {
     @Column(name = "end_at")
     private LocalDateTime endAt;
 
+    @Column(nullable = false)
+    private boolean habitual = false;
+
     @Column(nullable = false, length = 40)
     private String reason = "ASIGNACION";
 
@@ -47,6 +50,8 @@ public class DriverVehicleAssignment {
     public void setStartAt(LocalDateTime startAt) { this.startAt = startAt; }
     public LocalDateTime getEndAt() { return endAt; }
     public void setEndAt(LocalDateTime endAt) { this.endAt = endAt; }
+    public boolean isHabitual() { return habitual; }
+    public void setHabitual(boolean habitual) { this.habitual = habitual; }
     public String getReason() { return reason; }
     public void setReason(String reason) { this.reason = reason; }
     public String getObservations() { return observations; }

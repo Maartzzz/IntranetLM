@@ -9,6 +9,7 @@ import com.lmoving.intranet.oscliente.ClientServiceOrder;
 import com.lmoving.intranet.status.Status;
 import com.lmoving.intranet.provider.Provider;
 import com.lmoving.intranet.vehicle.Vehicle;
+import com.lmoving.intranet.driver.Driver;
 import jakarta.persistence.*;
 
 @Entity
@@ -36,6 +37,24 @@ public class InternalServiceOrder {
     @Column(name = "assigned_vehicle_plate_snapshot", length = 20) private String assignedVehiclePlateSnapshot;
     @Column(name = "assigned_vehicle_type_snapshot", length = 20) private String assignedVehicleTypeSnapshot;
     @Column(name = "assigned_trailer_plate_snapshot", length = 20) private String assignedTrailerPlateSnapshot;
+    @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "assigned_driver_id") private Driver assignedDriver;
+    @Column(name = "assigned_driver_username_snapshot", length = 80) private String assignedDriverUsernameSnapshot;
+    @Column(name = "assigned_driver_name_snapshot", length = 160) private String assignedDriverNameSnapshot;
+    // Fotografía histórica de la tarifa aplicada; no depende de la regla vigente.
+    @Column(name = "applied_rate_rule_id") private Long appliedRateRuleId;
+    @Column(name = "applied_rate_type", length = 15) private String appliedRateType;
+    @Column(name = "applied_rate_billing_unit", length = 20) private String appliedRateBillingUnit;
+    @Column(name = "applied_rate_price", precision = 14, scale = 4) private java.math.BigDecimal appliedRatePrice;
+    @Column(name = "applied_rate_currency", length = 3) private String appliedRateCurrency;
+    @Column(name = "applied_rate_service_date") private LocalDate appliedRateServiceDate;
+    @Column(name = "applied_rate_match_level", length = 40) private String appliedRateMatchLevel;
+    @Column(name = "applied_rate_client_name", length = 180) private String appliedRateClientName;
+    @Column(name = "applied_rate_origin_zone_name", length = 120) private String appliedRateOriginZoneName;
+    @Column(name = "applied_rate_destination_zone_name", length = 120) private String appliedRateDestinationZoneName;
+    @Column(name = "applied_rate_cargo_type_name", length = 120) private String appliedRateCargoTypeName;
+    @Column(name = "applied_rate_operation_type", length = 20) private String appliedRateOperationType;
+    @Column(name = "applied_rate_weight_kg", precision = 14, scale = 3) private java.math.BigDecimal appliedRateWeightKg;
+    @Column(name = "applied_rate_volume_m3", precision = 14, scale = 3) private java.math.BigDecimal appliedRateVolumeM3;
     @Column(name = "billing_status", nullable = false, length = 20) private String billingStatus = "PENDIENTE";
     @Column(nullable = false) private boolean active = true;
     @Column(columnDefinition = "TEXT") private String observations;
@@ -61,6 +80,23 @@ public class InternalServiceOrder {
     public String getAssignedVehiclePlateSnapshot() { return assignedVehiclePlateSnapshot; } public void setAssignedVehiclePlateSnapshot(String v) { assignedVehiclePlateSnapshot = v; }
     public String getAssignedVehicleTypeSnapshot() { return assignedVehicleTypeSnapshot; } public void setAssignedVehicleTypeSnapshot(String v) { assignedVehicleTypeSnapshot = v; }
     public String getAssignedTrailerPlateSnapshot() { return assignedTrailerPlateSnapshot; } public void setAssignedTrailerPlateSnapshot(String v) { assignedTrailerPlateSnapshot = v; }
+    public Driver getAssignedDriver() { return assignedDriver; } public void setAssignedDriver(Driver v) { assignedDriver = v; }
+    public String getAssignedDriverUsernameSnapshot() { return assignedDriverUsernameSnapshot; } public void setAssignedDriverUsernameSnapshot(String v) { assignedDriverUsernameSnapshot = v; }
+    public String getAssignedDriverNameSnapshot() { return assignedDriverNameSnapshot; } public void setAssignedDriverNameSnapshot(String v) { assignedDriverNameSnapshot = v; }
+    public Long getAppliedRateRuleId() { return appliedRateRuleId; } public void setAppliedRateRuleId(Long v) { appliedRateRuleId = v; }
+    public String getAppliedRateType() { return appliedRateType; } public void setAppliedRateType(String v) { appliedRateType = v; }
+    public String getAppliedRateBillingUnit() { return appliedRateBillingUnit; } public void setAppliedRateBillingUnit(String v) { appliedRateBillingUnit = v; }
+    public java.math.BigDecimal getAppliedRatePrice() { return appliedRatePrice; } public void setAppliedRatePrice(java.math.BigDecimal v) { appliedRatePrice = v; }
+    public String getAppliedRateCurrency() { return appliedRateCurrency; } public void setAppliedRateCurrency(String v) { appliedRateCurrency = v; }
+    public LocalDate getAppliedRateServiceDate() { return appliedRateServiceDate; } public void setAppliedRateServiceDate(LocalDate v) { appliedRateServiceDate = v; }
+    public String getAppliedRateMatchLevel() { return appliedRateMatchLevel; } public void setAppliedRateMatchLevel(String v) { appliedRateMatchLevel = v; }
+    public String getAppliedRateClientName() { return appliedRateClientName; } public void setAppliedRateClientName(String v) { appliedRateClientName = v; }
+    public String getAppliedRateOriginZoneName() { return appliedRateOriginZoneName; } public void setAppliedRateOriginZoneName(String v) { appliedRateOriginZoneName = v; }
+    public String getAppliedRateDestinationZoneName() { return appliedRateDestinationZoneName; } public void setAppliedRateDestinationZoneName(String v) { appliedRateDestinationZoneName = v; }
+    public String getAppliedRateCargoTypeName() { return appliedRateCargoTypeName; } public void setAppliedRateCargoTypeName(String v) { appliedRateCargoTypeName = v; }
+    public String getAppliedRateOperationType() { return appliedRateOperationType; } public void setAppliedRateOperationType(String v) { appliedRateOperationType = v; }
+    public java.math.BigDecimal getAppliedRateWeightKg() { return appliedRateWeightKg; } public void setAppliedRateWeightKg(java.math.BigDecimal v) { appliedRateWeightKg = v; }
+    public java.math.BigDecimal getAppliedRateVolumeM3() { return appliedRateVolumeM3; } public void setAppliedRateVolumeM3(java.math.BigDecimal v) { appliedRateVolumeM3 = v; }
     public boolean isActive() { return active; } public void setActive(boolean v) { active = v; }
     public String getBillingStatus() { return billingStatus; } public void setBillingStatus(String v) { billingStatus = v; }
     public String getObservations() { return observations; } public void setObservations(String v) { observations = v; }
