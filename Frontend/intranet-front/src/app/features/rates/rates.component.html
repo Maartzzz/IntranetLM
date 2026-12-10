@@ -1,0 +1,713 @@
+<section class="rates-page">
+  <header class="page-header">
+    <div>
+      <h1>Servicios y tarifas</h1>
+      <p>
+        Catálogo de servicios adicionales y reglas tarifarias para transporte.
+      </p>
+    </div>
+  </header>
+  @if (error) {
+    <div class="alert error">{{ error }}</div>
+  }
+  @if (success) {
+    <div class="alert success">{{ success }}</div>
+  }
+  <nav class="tabs">
+    <button [class.active]="tab === 'services'" (click)="tab = 'services'">
+      Servicios adicionales
+    </button>
+    <button [class.active]="tab === 'rules'" (click)="tab = 'rules'">
+      Reglas tarifarias
+    </button>
+    <button [class.active]="tab === 'ranges'" (click)="tab = 'ranges'">
+      Rangos
+    </button>
+    <button [class.active]="tab === 'quote'" (click)="tab = 'quote'">
+      Consultar tarifa
+    </button>
+  </nav>
+  @if (tab === "services") {
+    <section class="workspace-section">
+      <div class="section-intro">
+        <div>
+          <span class="eyebrow">CATÁLOGO OPERATIVO</span>
+          <h2>Servicios adicionales</h2>
+          <p>
+            Administra los conceptos que pueden agregarse y cobrarse en una
+            operación.
+          </p>
+        </div>
+        <span class="section-counter">{{ services.length }} registrados</span>
+      </div>
+      <div class="editor-card service-editor">
+        <div class="editor-heading">
+          <div class="editor-icon service-icon">＋</div>
+          <div>
+            <h3>
+              {{
+                editingService
+                  ? "Editar servicio"
+                  : "Registrar servicio adicional"
+              }}
+            </h3>
+            <p>Define el nombre, código y unidad con la que se facturará.</p>
+          </div>
+        </div>
+        <div class="form-grid">
+          <label
+            >Código<input
+              [(ngModel)]="serviceForm.code"
+              maxlength="40"
+              placeholder="Ej. SVAD_01"
+          /></label>
+          <label
+            >Nombre del servicio<input
+              [(ngModel)]="serviceForm.name"
+              maxlength="140"
+              placeholder="Ej. Carga y descarga"
+          /></label>
+          <label
+            >Unidad de cobro<select [(ngModel)]="serviceForm.billingUnit">
+              <option>SERVICIO</option>
+              <option>VIAJE</option>
+              <option>HORA</option>
+              <option>TONELADA</option>
+              <option>CONTENEDOR</option>
+              <option>DIA</option>
+              <option>KM</option>
+            </select></label
+          >
+          <label class="wide"
+            >Descripción<input
+              [(ngModel)]="serviceForm.description"
+              maxlength="500"
+              placeholder="Describe brevemente cuándo se aplica este servicio"
+          /></label>
+        </div>
+        <div class="actions">
+          <button
+            class="primary"
+            (click)="saveService()"
+            [disabled]="!serviceForm.code.trim() || !serviceForm.name.trim()"
+          >
+            {{ editingService ? "Guardar cambios" : "Crear servicio" }}</button
+          ><button
+            class="secondary"
+            (click)="
+              serviceForm = {
+                code: '',
+                name: '',
+                description: '',
+                billingUnit: 'SERVICIO',
+              };
+              editingService = null
+            "
+          >
+            Limpiar
+          </button>
+        </div>
+      </div>
+      <div class="catalog-heading">
+        <div>
+          <h3>Servicios registrados</h3>
+          <p>Catálogo disponible para crear reglas de tarifas adicionales.</p>
+        </div>
+      </div>
+      <div class="service-grid">
+        @for (x of services; track x.id) {
+          <article class="service-card" [class.is-inactive]="!x.active">
+            <div class="service-card-top">
+              <span class="service-code">{{ x.code }}</span
+              ><span class="status-chip" [class.inactive]="!x.active">{{
+                x.active ? "Activo" : "Inactivo"
+              }}</span>
+            </div>
+            <h3>{{ x.name }}</h3>
+            <p>{{ x.description || "Sin descripción registrada" }}</p>
+            <div class="service-meta">
+              <span>Unidad de cobro</span><strong>{{ x.billingUnit }}</strong>
+            </div>
+            <div class="service-card-actions">
+              <button (click)="editService(x)">Editar</button
+              ><button (click)="toggleService(x)">
+                {{ x.active ? "Desactivar" : "Activar" }}
+              </button>
+            </div>
+          </article>
+        } @empty {
+          <div class="empty-card">
+            No hay servicios registrados. Crea el primero desde el formulario
+            superior.
+          </div>
+        }
+      </div>
+    </section>
+  }
+  @if (tab === "ranges") {
+    <section class="workspace-section">
+      <div class="section-intro">
+        <div>
+          <span class="eyebrow">CRITERIOS DE CÁLCULO</span>
+          <h2>Rangos de peso y cubicaje</h2>
+          <p>
+            Define intervalos reutilizables para las reglas de transporte. Los
+            rangos activos no pueden superponerse.
+          </p>
+        </div>
+      </div>
+      <div class="range-switcher">
+        <button
+          [class.active]="rangeKind === 'weight'"
+          (click)="
+            rangeKind = 'weight';
+            editingRange = null;
+            rangeForm = { code: '', minValue: 0, maxValue: null }
+          "
+        >
+          <span class="range-symbol">kg</span
+          ><span><strong>Peso</strong><small>Rangos en kilogramos</small></span
+          ><span class="range-total">{{ weightRanges.length }}</span></button
+        ><button
+          [class.active]="rangeKind === 'volume'"
+          (click)="
+            rangeKind = 'volume';
+            editingRange = null;
+            rangeForm = { code: '', minValue: 0, maxValue: null }
+          "
+        >
+          <span class="range-symbol">m³</span
+          ><span
+            ><strong>Cubicaje</strong
+            ><small>Rangos en metros cúbicos</small></span
+          ><span class="range-total">{{ volumeRanges.length }}</span>
+        </button>
+      </div>
+      <div class="range-layout">
+        <div class="editor-card range-editor">
+          <div class="editor-heading">
+            <div class="editor-icon range-icon">↔</div>
+            <div>
+              <h3>
+                {{
+                  editingRange
+                    ? "Editar rango"
+                    : "Nuevo rango de " +
+                      (rangeKind === "weight" ? "peso" : "cubicaje")
+                }}
+              </h3>
+              <p>Usa un código breve para identificar el intervalo.</p>
+            </div>
+          </div>
+          <div class="form-grid">
+            <label
+              >Código<input
+                [(ngModel)]="rangeForm.code"
+                maxlength="30"
+                placeholder="Ej. PESO_01" /></label
+            ><label
+              >Mínimo ({{ rangeKind === "weight" ? "kg" : "m³" }})<input
+                type="number"
+                min="0"
+                step="0.001"
+                [(ngModel)]="rangeForm.minValue" /></label
+            ><label
+              >Máximo ({{ rangeKind === "weight" ? "kg" : "m³" }})<input
+                type="number"
+                min="0"
+                step="0.001"
+                [(ngModel)]="rangeForm.maxValue"
+                placeholder="Sin límite superior"
+            /></label>
+          </div>
+          <div class="actions">
+            <button
+              class="primary"
+              (click)="saveRange()"
+              [disabled]="
+                !rangeForm.code.trim() ||
+                rangeForm.minValue < 0 ||
+                (rangeForm.maxValue !== null &&
+                  rangeForm.maxValue < rangeForm.minValue)
+              "
+            >
+              {{ editingRange ? "Guardar cambios" : "Crear rango" }}</button
+            ><button
+              class="secondary"
+              (click)="
+                rangeForm = { code: '', minValue: 0, maxValue: null };
+                editingRange = null
+              "
+            >
+              Limpiar
+            </button>
+          </div>
+        </div>
+        <div class="range-list-card">
+          <div class="catalog-heading">
+            <div>
+              <h3>
+                Rangos de {{ rangeKind === "weight" ? "peso" : "cubicaje" }}
+              </h3>
+              <p>
+                {{
+                  rangeKind === "weight"
+                    ? "Intervalos expresados en kg"
+                    : "Intervalos expresados en m³"
+                }}
+              </p>
+            </div>
+            <span class="section-counter"
+              >{{
+                (rangeKind === "weight" ? weightRanges : volumeRanges).length
+              }}
+              rangos</span
+            >
+          </div>
+          <div class="range-list">
+            @for (
+              x of rangeKind === "weight" ? weightRanges : volumeRanges;
+              track x.id
+            ) {
+              <article class="range-row" [class.is-inactive]="!x.active">
+                <div class="range-code">{{ x.code }}</div>
+                <div class="range-values">
+                  <strong
+                    >{{ x.minValue }} – {{ x.maxValue ?? "Sin límite" }}</strong
+                  ><small>{{ rangeKind === "weight" ? "kg" : "m³" }}</small>
+                </div>
+                <span class="status-chip" [class.inactive]="!x.active">{{
+                  x.active ? "Activo" : "Inactivo"
+                }}</span>
+                <div class="range-actions">
+                  <button (click)="editRange(x)">Editar</button
+                  ><button (click)="toggleRange(x)">
+                    {{ x.active ? "Desactivar" : "Activar" }}
+                  </button>
+                </div>
+              </article>
+            } @empty {
+              <div class="empty-card">
+                No hay rangos de
+                {{ rangeKind === "weight" ? "peso" : "cubicaje" }} registrados.
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+    </section>
+  }
+  @if (tab === "rules") {
+    <section class="workspace-section">
+      <div class="section-intro">
+        <div>
+          <span class="eyebrow">CONFIGURACIÓN COMERCIAL</span>
+          <h2>Reglas tarifarias</h2>
+          <p>
+            Define qué condiciones determinan el precio de transporte o de un
+            servicio adicional.
+          </p>
+        </div>
+        <span class="section-counter">{{ rules.length }} reglas</span>
+      </div>
+      <div class="editor-card rule-editor">
+        <div class="editor-heading">
+          <div class="editor-icon rule-icon">⌘</div>
+          <div>
+            <h3>
+              {{
+                editingRule ? "Editar regla tarifaria" : "Crear regla tarifaria"
+              }}
+            </h3>
+            <p>Completa las condiciones de aplicación y su precio.</p>
+          </div>
+        </div>
+        <div class="rule-form-sections">
+          <div class="rule-form-section">
+            <div class="form-section-title">
+              <span>01</span>
+              <div>
+                <strong>Alcance de la tarifa</strong
+                ><small>Define a quién y dónde aplica.</small>
+              </div>
+            </div>
+            <div class="form-grid">
+              <label
+                >Tipo de tarifa<select [(ngModel)]="ruleForm.rateType">
+                  <option value="TRANSPORTE">Transporte</option>
+                  <option value="ADICIONAL">Servicio adicional</option>
+                </select></label
+              >
+              @if (ruleForm.rateType === "ADICIONAL") {
+                <label
+                  >Servicio<select [(ngModel)]="ruleForm.serviceId">
+                    <option [ngValue]="null">Seleccionar</option>
+                    @for (x of services; track x.id) {
+                      <option [ngValue]="x.id">{{ x.name }}</option>
+                    }
+                  </select></label
+                >
+              }
+              <label
+                >Cliente<select [(ngModel)]="ruleForm.clientId">
+                  <option [ngValue]="null">General (todos los clientes)</option>
+                  @for (x of clients; track x.id) {
+                    <option [ngValue]="x.id">{{ x.businessName }}</option>
+                  }
+                </select></label
+              >
+              <label
+                >Zona de destino<select
+                  [(ngModel)]="ruleForm.destinationZoneId"
+                >
+                  <option [ngValue]="null">Cualquier zona</option>
+                  @for (x of zones; track x.id) {
+                    <option [ngValue]="x.id">
+                      {{ x.code }} - {{ x.name }}
+                    </option>
+                  }
+                </select></label
+              >
+              <label
+                >Zona de origen (opcional)<select
+                  [(ngModel)]="ruleForm.originZoneId"
+                >
+                  <option [ngValue]="null">Cualquier origen</option>
+                  @for (x of zones; track x.id) {
+                    <option [ngValue]="x.id">
+                      {{ x.code }} - {{ x.name }}
+                    </option>
+                  }
+                </select></label
+              >
+              <label
+                >Tipo de operación<select [(ngModel)]="ruleForm.operationType">
+                  <option value="">Cualquiera</option>
+                  <option value="IMPORTACION">Importación</option>
+                  <option value="EXPORTACION">Exportación</option>
+                </select></label
+              >
+            </div>
+          </div>
+          <div class="rule-form-section">
+            <div class="form-section-title">
+              <span>02</span>
+              <div>
+                <strong>Condiciones de carga</strong
+                ><small
+                  >Opcional para reglas generales y servicios
+                  adicionales.</small
+                >
+              </div>
+            </div>
+            <div class="form-grid">
+              @if (ruleForm.rateType === "TRANSPORTE") {
+                <label
+                  >Tipo de carga<select [(ngModel)]="ruleForm.cargoTypeId">
+                    <option [ngValue]="null">Cualquiera</option>
+                    @for (x of cargoTypes; track x.id) {
+                      <option [ngValue]="x.id">{{ x.name }}</option>
+                    }
+                  </select></label
+                ><label
+                  >Criterio de rango<select
+                    [(ngModel)]="rangeCriterion"
+                    (ngModelChange)="setRangeCriterion($event)"
+                  >
+                    <option value="NONE">Sin rango</option>
+                    <option value="WEIGHT">Por peso</option>
+                    <option value="VOLUME">Por cubicaje</option>
+                  </select></label
+                >
+                @if (rangeCriterion === "WEIGHT") {
+                  <label
+                    >Rango de peso<select [(ngModel)]="ruleForm.weightRangeId">
+                      <option [ngValue]="null">Sin rango de peso</option>
+                      @for (x of weightRanges; track x.id) {
+                        @if (x.active) {
+                          <option [ngValue]="x.id">
+                            {{ formatRange(x.minValue, x.maxValue, "kg") }}
+                          </option>
+                        }
+                      }
+                    </select></label
+                  >
+                }
+                @if (rangeCriterion === "VOLUME") {
+                  <label
+                    >Rango de cubicaje<select
+                      [(ngModel)]="ruleForm.volumeRangeId"
+                    >
+                      <option [ngValue]="null">Sin rango de cubicaje</option>
+                      @for (x of volumeRanges; track x.id) {
+                        @if (x.active) {
+                          <option [ngValue]="x.id">
+                            {{ formatRange(x.minValue, x.maxValue, "m³") }}
+                          </option>
+                        }
+                      }
+                    </select></label
+                  >
+                }
+              } @else {
+                <div class="info-inline">
+                  Las tarifas de servicios adicionales no requieren rangos de
+                  peso o cubicaje.
+                </div>
+              }
+            </div>
+          </div>
+          <div class="rule-form-section">
+            <div class="form-section-title">
+              <span>03</span>
+              <div>
+                <strong>Precio y vigencia</strong
+                ><small>Establece el importe y el periodo de aplicación.</small>
+              </div>
+            </div>
+            <div class="form-grid">
+              <label
+                >Unidad de cobro<select [(ngModel)]="ruleForm.billingUnit">
+                  <option>SERVICIO</option>
+                  <option>VIAJE</option>
+                  <option>HORA</option>
+                  <option>TONELADA</option>
+                  <option>CONTENEDOR</option>
+                  <option>DIA</option>
+                  <option>KM</option>
+                </select></label
+              >
+              <label
+                >Precio<input
+                  type="number"
+                  min="0.0001"
+                  step="0.0001"
+                  [(ngModel)]="ruleForm.price"
+                  placeholder="0.00" /></label
+              ><label
+                >Moneda<select [(ngModel)]="ruleForm.currency">
+                  <option value="PEN">PEN - Soles</option>
+                  <option value="USD">USD - Dólares</option>
+                </select></label
+              >
+              <label
+                >Vigente desde<input
+                  type="date"
+                  [(ngModel)]="ruleForm.effectiveFrom" /></label
+              ><label
+                >Vigente hasta<input
+                  type="date"
+                  [(ngModel)]="ruleForm.effectiveTo" /></label
+              ><label class="wide"
+                >Notas<input
+                  [(ngModel)]="ruleForm.notes"
+                  placeholder="Condiciones o aclaraciones adicionales"
+              /></label>
+            </div>
+          </div>
+        </div>
+        <div class="actions">
+          <button
+            class="primary"
+            (click)="saveRule()"
+            [disabled]="
+              ruleForm.price <= 0 ||
+              !ruleForm.effectiveFrom ||
+              (ruleForm.rateType === 'ADICIONAL' && !ruleForm.serviceId) ||
+              (ruleForm.weightRangeId !== null &&
+                ruleForm.volumeRangeId !== null)
+            "
+          >
+            {{
+              editingRule ? "Guardar cambios" : "Crear regla tarifaria"
+            }}</button
+          ><button class="secondary" (click)="resetRule()">
+            Limpiar formulario
+          </button>
+        </div>
+      </div>
+      <div class="catalog-heading">
+        <div>
+          <h3>Reglas registradas</h3>
+          <p>Consulta, edita o cambia el estado de las reglas existentes.</p>
+        </div>
+      </div>
+      <div class="panel table-panel">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Tipo</th>
+                <th>Servicio</th>
+                <th>Cliente</th>
+                <th>Destino</th>
+                <th>Condición</th>
+                <th>Precio</th>
+                <th>Vigencia</th>
+                <th>Estado</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (x of rules; track x.id) {
+                <tr>
+                  <td>
+                    <span
+                      class="type-chip"
+                      [class.additional]="x.rateType === 'ADICIONAL'"
+                      >{{
+                        x.rateType === "TRANSPORTE" ? "Principal" : "Adicional"
+                      }}</span
+                    >
+                  </td>
+                  <td>{{ x.serviceName || "Transporte" }}</td>
+                  <td>{{ x.clientName || "General" }}</td>
+                  <td>{{ x.destinationZoneName || "Cualquiera" }}</td>
+                  <td>{{ getRuleRangeLabel(x) }}</td>
+                  <td class="price-cell">
+                    {{ x.currency }} {{ x.price | number: "1.2-4" }} /
+                    {{ x.billingUnit }}
+                  </td>
+                  <td>
+                    {{ x.effectiveFrom }} – {{ x.effectiveTo || "Indefinida" }}
+                  </td>
+                  <td>
+                    <span class="status-chip" [class.inactive]="!x.active">{{
+                      x.active ? "Activa" : "Inactiva"
+                    }}</span>
+                  </td>
+                  <td class="row-actions">
+                    <button (click)="editRule(x)">Editar</button
+                    ><button (click)="toggleRule(x)">
+                      {{ x.active ? "Desactivar" : "Activar" }}
+                    </button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="9" class="empty-state">
+                    No hay reglas tarifarias registradas.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  }
+  @if (tab === "quote") {
+    <div class="panel rate-browser">
+      <div class="browser-heading">
+        <div>
+          <h2>Tarifas existentes</h2>
+          <p>
+            Consulta el tarifario registrado. Filtra por cliente y tipo, y
+            ordena por zona de destino.
+          </p>
+        </div>
+        <span class="result-count">{{ visibleRules.length }} tarifas</span>
+      </div>
+      <div class="rate-filters">
+        <label
+          >Cliente<select [(ngModel)]="rateClientFilter">
+            <option [ngValue]="null">Todos los clientes</option>
+            <option value="GENERAL">Tarifas generales</option>
+            @for (x of clients; track x.id) {
+              <option [ngValue]="x.id">{{ x.businessName }}</option>
+            }
+          </select></label
+        >
+        <label
+          >Tipo de tarifa<select [(ngModel)]="rateTypeFilter">
+            <option value="ALL">Todos</option>
+            <option value="TRANSPORTE">Principal (transporte)</option>
+            <option value="ADICIONAL">Adicional</option>
+          </select></label
+        >
+        <label
+          >Ordenar por zona destino<select [(ngModel)]="destinationSort">
+            <option value="ASC">Zona: A → Z</option>
+            <option value="DESC">Zona: Z → A</option>
+          </select></label
+        >
+        <button
+          class="clear-filters"
+          (click)="
+            rateClientFilter = null;
+            rateTypeFilter = 'ALL';
+            destinationSort = 'ASC'
+          "
+        >
+          Limpiar filtros
+        </button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Tipo</th>
+              <th>Servicio</th>
+              <th>Cliente</th>
+              <th>Zona destino</th>
+              <th>Zona origen</th>
+              <th>Condiciones</th>
+              <th>Tarifa</th>
+              <th>Vigencia</th>
+              <th>Estado</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (x of visibleRules; track x.id) {
+              <tr>
+                <td>
+                  <span
+                    class="type-chip"
+                    [class.additional]="x.rateType === 'ADICIONAL'"
+                    >{{
+                      x.rateType === "TRANSPORTE" ? "Principal" : "Adicional"
+                    }}</span
+                  >
+                </td>
+                <td>{{ x.serviceName || "Transporte" }}</td>
+                <td>{{ x.clientName || "General" }}</td>
+                <td>{{ x.destinationZoneName || "Cualquier zona" }}</td>
+                <td>{{ x.originZoneName || "Cualquier origen" }}</td>
+                <td>
+                  {{ x.operationType || "Cualquier operación" }} ·
+                  {{ x.cargoTypeName || "Cualquier carga" }} ·
+                  {{ getRuleRangeLabel(x) }}
+                </td>
+                <td class="price-cell">
+                  {{ x.currency }} {{ x.price | number: "1.2-4" }}
+                  <small>/ {{ x.billingUnit }}</small>
+                </td>
+                <td>
+                  {{ x.effectiveFrom }} – {{ x.effectiveTo || "Indefinida" }}
+                </td>
+                <td>
+                  <span class="status-chip" [class.inactive]="!x.active">{{
+                    x.active ? "Activa" : "Inactiva"
+                  }}</span>
+                </td>
+                <td class="row-actions">
+                  <button (click)="editRule(x)">Editar</button
+                  ><button (click)="toggleRule(x)">
+                    {{ x.active ? "Desactivar" : "Activar" }}
+                  </button>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="10" class="empty-state">
+                  No hay tarifas que coincidan con los filtros seleccionados.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+</section>

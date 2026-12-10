@@ -1,67 +1,179 @@
 <section class="cic-page">
-  <header class="cic-header">
-    <p class="eyebrow">INTRANET CORPORATIVA</p>
-
-    <h1>Centro de Información Corporativa</h1>
-
-    <p class="subtitle">
-      Accede a los documentos, procedimientos, políticas y formatos
-      de nuestra empresa.
-    </p>
+  <header class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow">LOGISTICS MOVING · INTRANET</p>
+      <h1>Centro de Información Corporativa</h1>
+      <p class="subtitle">
+        Un espacio para mantenernos informados, compartir conocimientos y consultar
+        la información importante de nuestra empresa.
+      </p>
+    </div>
+    <button
+      *ngIf="canManageCategories"
+      type="button"
+      class="admin-button"
+      (click)="irAAdministrarCategorias()"
+    >
+      Administrar centro
+    </button>
   </header>
 
-  <div class="admin-actions" *ngIf="esAdmin">
-        <button
-            type="button"
-            class="admin-button"
-            (click)="irAAdministrarCategorias()"
-        >
-            + Agregar categoría
-        </button>
+  <section class="quick-grid" aria-label="Secciones del CIC">
+    <article class="quick-card news">
+      <div class="quick-icon" aria-hidden="true">✦</div>
+      <div>
+        <span class="section-status">SECCIÓN INFORMATIVA</span>
+        <h2>Avisos y noticias</h2>
+        <p>Comunicados, novedades y mensajes importantes de la empresa.</p>
+        <button type="button" class="section-action" (click)="irASeccion('avisos')">Ver avisos publicados →</button>
+      </div>
+    </article>
+    <article class="quick-card calendar">
+      <div class="quick-icon" aria-hidden="true">▦</div>
+      <div>
+        <span class="section-status">ACTIVIDADES</span>
+        <h2>Calendario corporativo</h2>
+        <p>Capacitaciones, reuniones, celebraciones y próximos eventos.</p>
+        <button type="button" class="section-action" (click)="irASeccion('calendario')">Ver próximos eventos →</button>
+      </div>
+    </article>
+    <article class="quick-card learning">
+      <div class="quick-icon" aria-hidden="true">▶</div>
+      <div>
+        <span class="section-status">FORMACIÓN</span>
+        <h2>Inducciones y videos</h2>
+        <p>Videos de inducción, capacitaciones y material audiovisual.</p>
+        <a class="section-action" routerLink="/cic/inducciones">Ver inducciones y videos →</a>
+      </div>
+    </article>
+  </section>
+
+  <section class="news-section" id="avisos" tabindex="-1">
+    <div class="section-heading news-heading">
+      <div>
+        <p class="eyebrow">COMUNICACIÓN INTERNA</p>
+        <h2>Avisos y noticias</h2>
+        <p>Comunicados y novedades de la empresa.</p>
+      </div>
+      <span class="section-count">{{ avisos.length }} publicaciones</span>
+    </div>
+    <div class="news-carousel" *ngIf="avisoActual as aviso; else sinAvisos"
+      aria-roledescription="carrusel" aria-label="Avisos y noticias">
+      <article class="news-card" aria-live="polite" aria-atomic="true">
+        <div class="news-meta">
+          <span class="news-priority" [attr.data-priority]="aviso.prioridad">{{ aviso.prioridad }}</span>
+          <span *ngIf="aviso.publicadoEn">{{ aviso.publicadoEn | date:'dd/MM/yyyy' }}</span>
+        </div>
+        <ng-container *ngIf="aviso.imagenUrl; else avisoDeTexto">
+          <img *ngIf="imagenAvisoUrl(aviso.id) as imagen; else imagenPendiente"
+            class="news-image" [src]="imagen" [alt]="aviso.titulo || 'Imagen del aviso'" />
+          <ng-template #imagenPendiente>
+            <div class="news-image-pending" role="status">Cargando imagen del aviso...</div>
+          </ng-template>
+        </ng-container>
+        <ng-template #avisoDeTexto>
+          <h3>{{ aviso.titulo }}</h3>
+          <p class="news-summary" *ngIf="aviso.resumen">{{ aviso.resumen }}</p>
+          <p class="news-content">{{ aviso.contenido }}</p>
+        </ng-template>
+      </article>
+
+      <div class="news-carousel-controls" *ngIf="avisos.length > 1">
+        <button type="button" class="news-carousel-arrow"
+          aria-label="Aviso anterior" (click)="cambiarAviso(-1)">‹</button>
+
+        <div class="news-carousel-pagination" aria-label="Seleccionar aviso">
+          <button type="button" *ngFor="let item of avisos; let i = index"
+            class="news-carousel-dot" [class.active]="i === indiceAvisoActual"
+            [attr.aria-label]="'Mostrar aviso ' + (i + 1)"
+            [attr.aria-current]="i === indiceAvisoActual ? 'true' : null"
+            (click)="irAAviso(i)"></button>
+        </div>
+
+        <span class="news-carousel-counter">{{ indiceAvisoActual + 1 }} / {{ avisos.length }}</span>
+        <button type="button" class="news-carousel-arrow"
+          aria-label="Siguiente aviso" (click)="cambiarAviso(1)">›</button>
+      </div>
+    </div>
+    <ng-template #sinAvisos>
+      <div class="empty-events"><p>No hay avisos publicados.</p></div>
+    </ng-template>
+  </section>
+
+  <section class="calendar-section" id="calendario" tabindex="-1">
+    <div class="calendar-panel">
+      <div class="calendar-panel-header">
+        <h2><span class="calendar-heading-icon" aria-hidden="true">▦</span> CALENDARIO</h2>
+        <a href="#eventos-del-mes">Ver todo <span aria-hidden="true">›</span></a>
+      </div>
+
+      <div class="calendar-month-nav">
+        <button type="button" aria-label="Mes anterior" (click)="cambiarMes(-1)">‹</button>
+        <h3>{{ tituloMesCalendario | titlecase }}</h3>
+        <button type="button" aria-label="Mes siguiente" (click)="cambiarMes(1)">›</button>
+      </div>
+
+      <div class="calendar-weekdays" aria-hidden="true">
+        <span>Lu</span><span>Ma</span><span>Mi</span><span>Ju</span><span>Vi</span><span>Sá</span><span>Do</span>
+      </div>
+      <div class="calendar-days">
+        <div class="calendar-day" *ngFor="let dia of diasCalendario"
+          [class.outside-month]="!dia.inMonth" [class.today]="dia.isToday"
+          [class.has-event]="dia.events.length > 0" [class.multiple-events]="dia.events.length > 1">
+          <span class="day-number">{{ dia.date | date:'d' }}</span>
+          <span class="day-dot" *ngIf="dia.events.length"></span>
+        </div>
+      </div>
+
+      <div class="calendar-event-list" id="eventos-del-mes">
+        <article class="calendar-event-card" *ngFor="let evento of eventosVisibles; let i = index"
+          [class.event-blue]="i % 3 === 0" [class.event-pink]="i % 3 === 1" [class.event-violet]="i % 3 === 2">
+          <h3>{{ evento.titulo }}</h3>
+          <p><span aria-hidden="true">▦</span> {{ etiquetaFechaEvento(evento.fechaInicio) | titlecase }}</p>
+          <small *ngIf="evento.ubicacion">{{ evento.ubicacion }}</small>
+        </article>
+        <p class="calendar-empty" *ngIf="eventosDelMes.length === 0">No hay eventos programados para este mes.</p>
+      </div>
+
+      <button class="calendar-more" type="button" *ngIf="eventosDelMes.length > 3"
+        (click)="mostrarTodosEventos = !mostrarTodosEventos">
+        {{ mostrarTodosEventos ? 'Mostrar menos' : 'Ver ' + (eventosDelMes.length - 3) + ' más' }}
+      </button>
+    </div>
+  </section>
+
+  <section class="documents-section">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">BIBLIOTECA CORPORATIVA</p>
+        <h2>Centro documental</h2>
+        <p>Políticas, procedimientos, formatos y documentos de consulta.</p>
+      </div>
+      <span class="section-count" *ngIf="!cargando">{{ categorias.length }} categorías</span>
     </div>
 
-  <p class="message" *ngIf="cargando">
-    Cargando categorías...
-  </p>
+    <p class="message" *ngIf="cargando">Cargando categorías...</p>
+    <div class="error-message" *ngIf="error">{{ error }}</div>
 
-  <div class="error-message" *ngIf="error">
-    {{ error }}
-  </div>
+    <div class="category-grid" *ngIf="!cargando && !error">
+      <button
+        type="button"
+        class="category-card"
+        *ngFor="let categoria of categorias; trackBy: trackById"
+        (click)="abrirCategoria(categoria)"
+      >
+        <div class="category-icon" aria-hidden="true">DOC</div>
+        <div class="category-content">
+          <h3>{{ categoria.nombre }}</h3>
+          <p>{{ obtenerDescripcion(categoria.nombre) }}</p>
+          <span class="category-link">Consultar documentos <span aria-hidden="true">→</span></span>
+        </div>
+      </button>
+    </div>
 
-  <div
-    class="category-grid"
-    *ngIf="!cargando && !error"
-  >
-    <button
-      type="button"
-      class="category-card"
-      *ngFor="let categoria of categorias; trackBy: trackById"
-      (click)="abrirCategoria(categoria)"
-    >
-      <div class="category-image-placeholder">
-        <span class="placeholder-label">CIC</span>
-      </div>
-
-      <div class="category-content">
-        <h2>{{ categoria.nombre }}</h2>
-
-        <p>
-          {{ obtenerDescripcion(categoria.nombre) }}
-        </p>
-
-        <span class="category-link">
-          Ver documentos
-          <span aria-hidden="true">→</span>
-        </span>
-      </div>
-    </button>
-  </div>
-
-  <div
-    class="empty-state"
-    *ngIf="!cargando && !error && categorias.length === 0"
-  >
-    <h2>No hay categorías disponibles</h2>
-    <p>Las categorías activas aparecerán aquí.</p>
-  </div>
+    <div class="empty-state" *ngIf="!cargando && !error && categorias.length === 0">
+      <h3>No hay categorías disponibles</h3>
+      <p>Las categorías activas aparecerán aquí.</p>
+    </div>
+  </section>
 </section>

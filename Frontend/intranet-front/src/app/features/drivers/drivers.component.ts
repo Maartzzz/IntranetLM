@@ -1,4 +1,5 @@
 import { Component, OnInit, inject } from '@angular/core';
+import { AuthService } from '../../core/auth/auth.service';
 
 import { FormsModule } from '@angular/forms';
 
@@ -22,6 +23,11 @@ import { DriverDetailDialog } from './driver-detail-dialog/driver-detail-dialog.
 export class DriversComponent implements OnInit {
 
   private readonly dialog = inject(MatDialog);
+  private readonly authService = inject(AuthService);
+
+  get canCreate(): boolean { return this.authService.hasPermission('DRIVERS.CREATE') && this.authService.hasPermission('USERS.VIEW'); }
+  get canEdit(): boolean { return this.authService.hasPermission('DRIVERS.EDIT'); }
+  get canChangeStatus(): boolean { return this.authService.hasPermission('DRIVERS.DELETE'); }
 
   private readonly driverService =
     inject(DriverService);
@@ -41,7 +47,7 @@ export class DriversComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadDrivers();
-    this.loadUsers();
+    if (this.canCreate) this.loadUsers();
   }
 
   loadDrivers(): void {
@@ -126,6 +132,7 @@ export class DriversComponent implements OnInit {
   }
 
   createDriver(request: CreateDriverRequest): void {
+    if (!this.canCreate) return;
 
     this.loading = true;
     this.errorMessage = '';
@@ -172,7 +179,64 @@ export class DriversComponent implements OnInit {
       });
   }
 
+  updateDriver(username: string, request: Omit<CreateDriverRequest, 'username'>): void {
+    if (!this.canEdit) return;
+    this.loading = true;
+    this.errorMessage = '';
+    this.driverService.updateDriver(username, request).subscribe({
+      next: () => { this.loading = false; this.loadDrivers(); },
+      error: error => {
+        console.error('Error actualizando conductor:', error);
+        this.loading = false;
+        this.errorMessage = error.status === 409
+          ? (error.error?.message ?? 'El número de licencia ya está registrado.')
+          : error.status === 400
+            ? (error.error?.message ?? 'Los datos del conductor no son válidos.')
+            : 'No se pudo actualizar el conductor.';
+      }
+    });
+  }
+
+  toggleDriverActive(driver: Driver): void {
+    if (!this.canChangeStatus) return;
+    const nextActive = !driver.active;
+    const action = nextActive ? 'activar' : 'desactivar';
+
+    if (!confirm(`¿Deseas ${action} al conductor ${driver.firstName} ${driver.lastName}?`)) {
+      return;
+    }
+
+    this.loading = true;
+    this.errorMessage = '';
+    this.driverService.setDriverActive(driver.username, nextActive).subscribe({
+      next: () => {
+        this.loading = false;
+        this.loadDrivers();
+      },
+      error: error => {
+        console.error(`Error al ${action} conductor:`, error);
+        this.loading = false;
+        this.errorMessage = error.error?.message ?? `No se pudo ${action} al conductor.`;
+      }
+    });
+  }
+
+  openEditDialog(driver: Driver): void {
+    if (!this.canEdit) return;
+    const dialogRef = this.dialog.open(DriverFormDialog, {
+      width: '500px',
+      maxWidth: 'calc(100vw - 32px)',
+      data: { users: [], driver }
+    });
+    dialogRef.afterClosed().subscribe(result => {
+      if (!result || result.mode !== 'edit') return;
+      const { username, ...request } = result.request as CreateDriverRequest;
+      this.updateDriver(driver.username, request);
+    });
+  }
+
   openCreateDialog(): void {
+    if (!this.canCreate) return;
 
     const availableDrivers =
       this.getAvailableDrivers();
@@ -196,7 +260,7 @@ export class DriversComponent implements OnInit {
           return;
         }
 
-        this.createDriver(result);
+        if (result.mode === 'create') this.createDriver(result.request);
       }
     );
   }

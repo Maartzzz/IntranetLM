@@ -60,6 +60,15 @@ export class AuthService {
     return this.currentUser;
   }
 
+  hasPermission(permission: string): boolean {
+    return this.currentUser?.permissions?.includes(permission) ?? false;
+  }
+
+  hasAnyPermission(...permissions: Array<string | string[]>): boolean {
+    const requestedPermissions = permissions.flat();
+    return requestedPermissions.some(permission => this.hasPermission(permission));
+  }
+
   isAdmin(): boolean {
     return this.currentUser?.role === 'ADMIN';
   }

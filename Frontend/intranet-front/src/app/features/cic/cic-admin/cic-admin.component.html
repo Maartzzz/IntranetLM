@@ -21,6 +21,26 @@
 
     <button
       type="button"
+      [class.active]="seccion === 'avisos'"
+      (click)="seleccionarSeccion('avisos')"
+    >
+      Avisos y noticias
+    </button>
+
+    <button
+      type="button"
+      [class.active]="seccion === 'eventos'"
+      (click)="seleccionarSeccion('eventos')"
+    >
+      Calendario
+    </button>
+
+    <button *ngIf="canViewInductions"
+      type="button" [class.active]="seccion === 'inducciones'"
+      (click)="seleccionarSeccion('inducciones')">Inducciones</button>
+
+    <button
+      type="button"
       [class.active]="seccion === 'categorias'"
       (click)="seleccionarSeccion('categorias')"
     >
@@ -31,9 +51,49 @@
   <p class="success-message" *ngIf="mensaje">{{ mensaje }}</p>
   <p class="error-message" *ngIf="error">{{ error }}</p>
 
+  <!-- Administración de inducciones -->
+  <section *ngIf="seccion === 'inducciones'" class="panel">
+    <div *ngIf="canCreateInductions || canEditInductions">
+      <h2>{{ induccionEditandoId === null ? 'Cargar inducción' : 'Editar inducción' }}</h2>
+      <form class="admin-form" (ngSubmit)="guardarInduccion()">
+        <label for="tituloInduccion">Título</label>
+        <input id="tituloInduccion" name="tituloInduccion" [(ngModel)]="induccionTitulo" maxlength="200" required />
+        <label for="descripcionInduccion">Descripción</label>
+        <textarea id="descripcionInduccion" name="descripcionInduccion" [(ngModel)]="induccionDescripcion" rows="3" maxlength="5000"></textarea>
+        <label for="archivoInduccion">Video {{ induccionEditandoId === null ? '(obligatorio)' : '(no se reemplaza al editar)' }}</label>
+        <input *ngIf="induccionEditandoId === null" id="archivoInduccion" name="archivoInduccion" type="file" accept="video/mp4,video/webm,video/ogg" (change)="seleccionarArchivoInduccion($event)" />
+        <p class="hint">Formatos MP4, WEBM u OGG. Tamaño máximo: 500 MB.</p>
+        <div class="form-actions"><button class="primary-button" type="submit" [disabled]="guardando">{{ guardando ? 'Guardando...' : 'Guardar inducción' }}</button><button type="button" *ngIf="induccionEditandoId !== null" (click)="limpiarFormularioInduccion()">Cancelar edición</button></div>
+      </form>
+    </div>
+    <hr />
+    <h2>Inducciones registradas</h2>
+    <div class="document-list">
+      <article class="document-row" *ngFor="let item of inducciones">
+        <div class="document-info"><h3>{{ item.titulo }}</h3><p>{{ item.descripcion || 'Sin descripción' }}</p><span class="status" [attr.data-status]="item.estado">{{ item.estado }}</span><p class="file-name">{{ item.tipoMime }} · {{ (item.tamanoBytes / 1048576) | number:'1.1-1' }} MB</p></div>
+        <div class="document-actions">
+          <button type="button" *ngIf="canEditInductions" (click)="editarInduccion(item)">Editar</button>
+          <button type="button" *ngIf="canEditInductions && item.estado !== 'PUBLICADO'" (click)="cambiarEstadoInduccion(item, 'PUBLICADO')">Publicar</button>
+          <button type="button" *ngIf="canEditInductions && item.estado !== 'BORRADOR'" (click)="cambiarEstadoInduccion(item, 'BORRADOR')">Borrador</button>
+          <button type="button" *ngIf="canEditInductions && item.estado !== 'ARCHIVADO'" (click)="cambiarEstadoInduccion(item, 'ARCHIVADO')">Archivar</button>
+          <button type="button" *ngIf="canEditInductions" (click)="verReporteInduccion(item)">Reporte</button>
+        </div>
+      </article>
+      <p *ngIf="inducciones.length === 0">Todavía no hay inducciones registradas.</p>
+    </div>
+    <div *ngIf="reporteInduccionId !== null" class="induction-report">
+      <h2>Reporte de seguimiento</h2>
+      <div class="report-table-wrap"><table><thead><tr><th>Colaborador</th><th>Usuario</th><th>Revisada</th><th>Vista (75%)</th><th>Progreso</th></tr></thead>
+        <tbody><tr *ngFor="let row of reporteInduccion"><td>{{ row.nombreCompleto }}</td><td>{{ row.username }}</td><td>{{ row.revisada ? (row.revisadaEn | date:'dd/MM/yyyy HH:mm') : 'Pendiente' }}</td><td>{{ row.vista ? (row.vistaEn | date:'dd/MM/yyyy HH:mm') : 'Pendiente' }}</td><td>{{ row.segundosVisualizados || 0 }} s</td></tr></tbody>
+      </table></div>
+      <button type="button" (click)="reporteInduccionId = null; reporteInduccion = []">Cerrar reporte</button>
+    </div>
+  </section>
+
   <!-- Administración de documentos -->
   <section *ngIf="seccion === 'documentos'" class="panel">
 
+    <div *ngIf="canCreateDocument">
     <h2>Agregar documento</h2>
 
     <form (ngSubmit)="subirDocumento()" class="admin-form">
@@ -94,6 +154,7 @@
         {{ guardando ? 'Guardando...' : 'Subir documento' }}
       </button>
     </form>
+    </div>
 
     <hr />
 
@@ -127,7 +188,7 @@
           </span>
         </div>
 
-        <div class="document-actions">
+        <div class="document-actions" *ngIf="canEditDocument">
           <button
             type="button"
             *ngIf="documento.estado !== 'PUBLICADO'"
@@ -168,9 +229,135 @@
     </div>
   </section>
 
+  <section *ngIf="seccion === 'avisos'" class="panel">
+    <div *ngIf="canCreateNews">
+      <h2>Crear aviso o noticia</h2>
+      <form class="admin-form" (ngSubmit)="crearAviso()">
+        <label for="tipoAviso">Tipo de publicación</label>
+        <select id="tipoAviso" name="tipoAviso" [(ngModel)]="tipoAviso" (ngModelChange)="limpiarImagenAviso()">
+          <option value="TEXTO">Aviso con texto</option>
+          <option value="IMAGEN">Solo una imagen</option>
+        </select>
+
+        <ng-container *ngIf="tipoAviso === 'TEXTO'">
+          <label for="tituloAviso">Título</label>
+          <input id="tituloAviso" name="tituloAviso" [(ngModel)]="tituloAviso" maxlength="200" required />
+          <label for="resumenAviso">Resumen</label>
+          <input id="resumenAviso" name="resumenAviso" [(ngModel)]="resumenAviso" maxlength="500" />
+          <label for="contenidoAviso">Contenido</label>
+          <textarea id="contenidoAviso" name="contenidoAviso" [(ngModel)]="contenidoAviso" rows="6" required></textarea>
+          <label for="prioridadAviso">Prioridad</label>
+          <select id="prioridadAviso" name="prioridadAviso" [(ngModel)]="prioridadAviso">
+            <option value="NORMAL">Normal</option>
+            <option value="IMPORTANTE">Importante</option>
+            <option value="URGENTE">Urgente</option>
+          </select>
+        </ng-container>
+
+        <ng-container *ngIf="tipoAviso === 'IMAGEN'">
+          <label for="imagenAviso">Imagen del aviso</label>
+          <input id="imagenAviso" name="imagenAviso" type="file"
+            accept="image/jpeg,image/png,image/gif"
+            (change)="seleccionarImagenAviso($event)" required />
+          <p class="hint">Formatos permitidos: JPG, PNG o GIF. Tamaño máximo: 5 MB.</p>
+          <img *ngIf="previewImagenAviso" class="aviso-image-preview"
+            [src]="previewImagenAviso" alt="Vista previa del aviso" />
+        </ng-container>
+
+        <label for="vigenteDesdeAviso">Visible desde (opcional)</label>
+        <input id="vigenteDesdeAviso" name="vigenteDesdeAviso" type="datetime-local" [(ngModel)]="vigenteDesdeAviso" />
+        <label for="vigenteHastaAviso">Visible hasta (opcional)</label>
+        <input id="vigenteHastaAviso" name="vigenteHastaAviso" type="datetime-local" [(ngModel)]="vigenteHastaAviso" />
+        <p class="hint">Los avisos se guardan como borrador y deben publicarse desde el listado.</p>
+        <button type="submit" class="primary-button" [disabled]="guardando">
+          {{ guardando ? 'Guardando...' : (tipoAviso === 'IMAGEN' ? 'Guardar imagen como borrador' : 'Guardar borrador') }}
+        </button>
+      </form>
+    </div>
+    <hr />
+    <h2>Avisos registrados</h2>
+    <div class="document-list">
+      <article class="document-row" *ngFor="let aviso of avisos">
+        <div class="document-info">
+          <h3>{{ aviso.titulo }}</h3>
+          <p *ngIf="aviso.imagenUrl">Aviso gráfico · Imagen adjunta</p>
+          <p *ngIf="!aviso.imagenUrl">{{ aviso.resumen || aviso.contenido }}</p>
+          <span class="status" [attr.data-status]="aviso.estado">{{ aviso.estado }} · {{ aviso.prioridad }}</span>
+          <p *ngIf="aviso.publicadoEn">Publicado: {{ aviso.publicadoEn | date:'dd/MM/yyyy HH:mm' }}</p>
+        </div>
+        <div class="document-actions" *ngIf="canEditNews">
+          <button type="button" *ngIf="aviso.estado !== 'PUBLICADO'" (click)="cambiarEstadoAviso(aviso, 'PUBLICADO')">Publicar</button>
+          <button type="button" *ngIf="aviso.estado === 'PUBLICADO'" (click)="cambiarEstadoAviso(aviso, 'BORRADOR')">Retirar</button>
+          <button type="button" *ngIf="aviso.estado !== 'ARCHIVADO'" (click)="cambiarEstadoAviso(aviso, 'ARCHIVADO')">Archivar</button>
+          <button type="button" *ngIf="aviso.estado === 'ARCHIVADO'" (click)="cambiarEstadoAviso(aviso, 'BORRADOR')">Restaurar</button>
+        </div>
+      </article>
+      <p *ngIf="avisos.length === 0">Todavía no hay avisos registrados.</p>
+    </div>
+  </section>
+
+  <section *ngIf="seccion === 'eventos'" class="panel">
+    <div *ngIf="eventoEditandoId === null ? canCreateEvents : canEditEvents">
+      <h2>{{ eventoEditandoId === null ? 'Crear evento' : 'Editar evento' }}</h2>
+      <form class="admin-form" (ngSubmit)="guardarEvento()">
+        <label for="tituloEvento">Título</label>
+        <input id="tituloEvento" name="tituloEvento" [(ngModel)]="tituloEvento" maxlength="200" required />
+
+        <label for="descripcionEvento">Descripción</label>
+        <textarea id="descripcionEvento" name="descripcionEvento" [(ngModel)]="descripcionEvento" rows="4"></textarea>
+
+        <div class="event-form-grid">
+          <div>
+            <label for="fechaInicioEvento">Fecha y hora de inicio</label>
+            <input id="fechaInicioEvento" name="fechaInicioEvento" type="datetime-local" [(ngModel)]="fechaInicioEvento" required />
+          </div>
+          <div>
+            <label for="fechaFinEvento">Fecha y hora de fin</label>
+            <input id="fechaFinEvento" name="fechaFinEvento" type="datetime-local" [(ngModel)]="fechaFinEvento" required />
+          </div>
+        </div>
+
+        <label for="ubicacionEvento">Ubicación (opcional)</label>
+        <input id="ubicacionEvento" name="ubicacionEvento" [(ngModel)]="ubicacionEvento" maxlength="200" />
+
+        <label for="urlEvento">Enlace (opcional)</label>
+        <input id="urlEvento" name="urlEvento" type="url" [(ngModel)]="urlEvento" maxlength="1000" placeholder="https://..." />
+
+        <p class="hint">Los eventos nuevos se guardan como borrador. Publica el evento desde el listado para mostrarlo en el calendario.</p>
+        <div class="form-actions">
+          <button type="submit" class="primary-button" [disabled]="guardando">{{ guardando ? 'Guardando...' : (eventoEditandoId === null ? 'Guardar borrador' : 'Guardar cambios') }}</button>
+          <button type="button" *ngIf="eventoEditandoId !== null" (click)="limpiarFormularioEvento()">Cancelar edición</button>
+        </div>
+      </form>
+    </div>
+    <hr />
+    <h2>Eventos registrados</h2>
+    <div class="document-list">
+      <article class="document-row" *ngFor="let evento of eventos">
+        <div class="document-info">
+          <h3>{{ evento.titulo }}</h3>
+          <p>{{ evento.fechaInicio | date:'dd/MM/yyyy HH:mm' }} – {{ evento.fechaFin | date:'dd/MM/yyyy HH:mm' }}</p>
+          <p *ngIf="evento.ubicacion">{{ evento.ubicacion }}</p>
+          <span class="status" [attr.data-status]="evento.estado">{{ evento.estado }}</span>
+        </div>
+        <div class="document-actions">
+          <button type="button" *ngIf="canEditEvents" (click)="editarEvento(evento)">Editar</button>
+          <ng-container *ngIf="canEditEvents">
+            <button type="button" *ngIf="evento.estado !== 'PUBLICADO'" (click)="cambiarEstadoEvento(evento, 'PUBLICADO')">Publicar</button>
+            <button type="button" *ngIf="evento.estado === 'PUBLICADO'" (click)="cambiarEstadoEvento(evento, 'BORRADOR')">Retirar</button>
+            <button type="button" *ngIf="evento.estado !== 'ARCHIVADO'" (click)="cambiarEstadoEvento(evento, 'ARCHIVADO')">Archivar</button>
+            <button type="button" *ngIf="evento.estado === 'ARCHIVADO'" (click)="cambiarEstadoEvento(evento, 'BORRADOR')">Restaurar</button>
+          </ng-container>
+        </div>
+      </article>
+      <p *ngIf="eventos.length === 0">Todavía no hay eventos registrados.</p>
+    </div>
+  </section>
+
   <!-- Administración de categorías -->
   <section *ngIf="seccion === 'categorias'" class="panel">
 
+    <div *ngIf="categoriaEditandoId === null ? canCreateCategory : canEditCategory">
     <h2>
       {{ categoriaEditandoId === null ? 'Agregar categoría' : 'Editar categoría' }}
     </h2>
@@ -214,6 +401,7 @@
         </button>
       </div>
     </form>
+    </div>
 
     <hr />
 
@@ -228,11 +416,12 @@
         </div>
 
         <div class="category-actions">
-          <button type="button" (click)="editarCategoria(categoria)">
+          <button *ngIf="canEditCategory" type="button" (click)="editarCategoria(categoria)">
             Editar
           </button>
 
           <button
+            *ngIf="canChangeCategoryStatus"
             type="button"
             (click)="cambiarEstadoCategoria(categoria)"
           >

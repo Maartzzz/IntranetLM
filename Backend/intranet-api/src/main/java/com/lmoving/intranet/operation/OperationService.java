@@ -6,9 +6,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import com.lmoving.intranet.activity.OperationActivityService;
+import com.lmoving.intranet.audit.AuditLogService;
+import org.springframework.beans.factory.annotation.Autowired;
 import com.lmoving.intranet.cargotype.CargoType;
 import com.lmoving.intranet.cargotype.repository.CargoTypeRepository;
 import com.lmoving.intranet.client.Client;
+import com.lmoving.intranet.client.ClientSubclient;
+import com.lmoving.intranet.client.repository.ClientSubclientRepository;
 import com.lmoving.intranet.client.repository.ClientRepository;
 import com.lmoving.intranet.status.Status;
 import com.lmoving.intranet.status.StatusRepository;
@@ -19,29 +23,32 @@ public class OperationService {
     private final OperationRepository operationRepository;
     private final ClientRepository clientRepository;
     private final CargoTypeRepository cargoTypeRepository;
+    private final ClientSubclientRepository clientSubclientRepository;
     private final StatusRepository statusRepository;
     private final OperationActivityService activityService;
+    @Autowired private AuditLogService auditLogService;
 
     public OperationService(OperationRepository operationRepository, ClientRepository clientRepository,
             CargoTypeRepository cargoTypeRepository, StatusRepository statusRepository,
-            OperationActivityService activityService) {
+            OperationActivityService activityService, ClientSubclientRepository clientSubclientRepository) {
         this.operationRepository = operationRepository;
         this.clientRepository = clientRepository;
         this.cargoTypeRepository = cargoTypeRepository;
+        this.clientSubclientRepository = clientSubclientRepository;
         this.statusRepository = statusRepository;
         this.activityService = activityService;
     }
 
     @Transactional(readOnly = true)
     public List<OperationResponse> listarTodas() {
-        return operationRepository.findAllByOrderByCreatedAtDesc().stream().map(this::toResponse).toList();
+        return operationRepository.findAllByArchivedFalseOrderByCreatedAtDesc().stream().map(this::toResponse).toList();
     }
 
     @Transactional(readOnly = true)
     public List<OperationResponse> listarPorCliente(Long clientId) {
         if (!clientRepository.existsById(clientId))
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Cliente no encontrado");
-        return operationRepository.findAllByClient_IdOrderByCreatedAtDesc(clientId)
+        return operationRepository.findAllByClient_IdAndArchivedFalseOrderByCreatedAtDesc(clientId)
                 .stream().map(this::toResponse).toList();
     }
 
@@ -59,24 +66,34 @@ public class OperationService {
             operation.setStatus(initial);
         }
         Operation saved = operationRepository.saveAndFlush(operation);
+        String currentSnapshot = snapshot(saved);
         activityService.registrar(saved.getId(), "CREATED", "OPERACION", saved.getId(),
-            "Se creó la operación " + saved.getOperationNumber(), null, snapshot(saved));
+            "Se creó la operación " + saved.getOperationNumber(), null, currentSnapshot);
+        auditLogService.registrar("OPERACIONES", "OPERACION", saved.getId(), "CREATED",
+            "Se creó la operación " + saved.getOperationNumber(), null, currentSnapshot);
         return toResponse(saved);
     }
 
     public OperationResponse actualizar(Long id, OperationRequest request) {
         Operation operation = buscar(id);
+        if (operation.isArchived()) throw new ResponseStatusException(HttpStatus.CONFLICT, "No se puede editar una operación archivada; primero debe restaurarla");
         String oldValue = snapshot(operation);
         String oldStatus = operation.getStatus() != null ? operation.getStatus().getName() : null;
         aplicarDatos(operation, request);
+        if (!java.util.Objects.equals(oldStatus, operation.getStatus() != null ? operation.getStatus().getName() : null)) {
+            operation.setStatusChangedAt(java.time.LocalDateTime.now());
+        }
         Operation saved = operationRepository.saveAndFlush(operation);
         String newStatus = saved.getStatus() != null ? saved.getStatus().getName() : null;
         String newValue = snapshot(saved);
         if (!java.util.Objects.equals(oldValue, newValue)) {
             boolean statusChanged = !java.util.Objects.equals(oldStatus, newStatus);
-            activityService.registrar(saved.getId(), statusChanged ? "STATUS_CHANGED" : "UPDATED",
-                "OPERACION", saved.getId(), statusChanged ? "Cambió el estado de la operación" : "Se actualizaron los datos de la operación",
-                oldValue, newValue);
+            String action = statusChanged ? "STATUS_CHANGED" : "UPDATED";
+            String description = statusChanged ? "Cambió el estado de la operación" : "Se actualizaron los datos de la operación";
+            activityService.registrar(saved.getId(), action, "OPERACION", saved.getId(),
+                description, oldValue, newValue);
+            auditLogService.registrar("OPERACIONES", "OPERACION", saved.getId(), action,
+                description, oldValue, newValue);
         }
         return toResponse(saved);
     }
@@ -97,6 +114,20 @@ public class OperationService {
 
         operation.setReference(normalizar(request.reference()));
         operation.setClient(client);
+
+        ClientSubclient clientSubclient = null;
+        if (request.clientSubclientId() != null) {
+            clientSubclient = clientSubclientRepository.findById(request.clientSubclientId())
+                .orElseThrow(() -> new IllegalArgumentException("La relación entre clientes indicada no existe"));
+            if (!clientSubclient.isActive()) {
+                throw new IllegalArgumentException("La relación entre clientes está inactiva");
+            }
+            if (!clientSubclient.getClient().getId().equals(client.getId())
+                    && !clientSubclient.getSubclient().getId().equals(client.getId())) {
+                throw new IllegalArgumentException("La relación entre clientes no corresponde al cliente seleccionado");
+            }
+        }
+        operation.setClientSubclient(clientSubclient);
         operation.setCargoType(cargo);
         operation.setCustomerOrderNumber(normalizar(request.customerOrderNumber()));
         operation.setOrigin(normalizar(request.origin()));
@@ -114,6 +145,7 @@ public class OperationService {
 
     private String snapshot(Operation o) {
         return "Referencia=" + o.getReference() + "; Cliente=" + (o.getClient() != null ? o.getClient().getBusinessName() : null)
+            + "; Subcliente=" + (o.getClientSubclient() != null ? o.getClientSubclient().getSubclient().getBusinessName() : null)
             + "; TipoCarga=" + (o.getCargoType() != null ? o.getCargoType().getName() : null)
             + "; Pedido=" + o.getCustomerOrderNumber() + "; Origen=" + o.getOrigin()
             + "; Destino=" + o.getDestination() + "; Cantidad=" + o.getQuantity()
@@ -126,6 +158,9 @@ public class OperationService {
     private OperationResponse toResponse(Operation o) {
         return new OperationResponse(o.getId(), o.getOperationNumber(), o.getReference(),
             o.getClient().getId(), o.getClient().getBusinessName(),
+            o.getClientSubclient() != null ? o.getClientSubclient().getId() : null,
+            o.getClientSubclient() != null ? o.getClientSubclient().getSubclient().getId() : null,
+            o.getClientSubclient() != null ? o.getClientSubclient().getSubclient().getBusinessName() : null,
             o.getCargoType().getId(), o.getCargoType().getName(), o.getCargoType().isContainer(),
             o.getCustomerOrderNumber(), o.getOrigin(), o.getDestination(), o.getQuantity(), o.getEstimatedDate(),
             o.getStatus() != null ? o.getStatus().getId() : null,
